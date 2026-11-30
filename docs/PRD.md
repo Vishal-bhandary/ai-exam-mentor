@@ -80,7 +80,9 @@ event taxonomy and the definitions of activation and retention are in
 
 These are the bars, not measurements. A measured baseline against synthetic
 behaviour is in the [`mentor-analytics`](https://github.com/Vishal-bhandary/mentor-analytics)
-repo, along with the drop-off it found and the fix shipped in response.
+repo, along with the drop-off it found, the fix built in response, and the
+experiment readout - which came back inconclusive and is documented as such
+rather than rounded up to a win.
 
 ## 6. Known gaps
 

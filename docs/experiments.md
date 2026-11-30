@@ -11,36 +11,70 @@ in the analysis. In production this is a PostHog feature flag, and the
 
 ---
 
-## EXP-01 — First-answer ramp · **shipped**
+## EXP-01 - First-answer ramp · **running, not shipped**
 
 **Hypothesis.** The largest single activation leak is learners opening the
 Mains writing screen and leaving. Reducing the size of the *first ever* answer
 from a 15-marker at 250 words to a 10-marker at 150 words raises the answer
 completion rate without reducing the number of answers written later.
 
-**Why we believed it.** The funnel in the companion repo showed abandonment
-concentrated on the first answer attempt, with abandoners' median word count
-far below the limit and median time on screen under two minutes — the shape of
-someone who looked at a blank box and a large task and deferred it.
+**Why we believed it.** The baseline funnel showed a 26.7% drop between
+signing up and opening an answer screen, and a further leak before evaluation.
+Segmenting by attempt number and question size made it sharper: first-ever
+attempts on a 15-marker completed at **38.7%**; on a 10-marker, **57.3%**.
+Abandoners' median word count was around a third of the limit and median time
+on screen was about 90 seconds - the shape of someone who looked at a blank box
+and a large task and deferred it.
 
 | | |
 |---|---|
 | **Unit** | Learner (`distinct_id`) |
-| **Primary metric** | Answer completion rate = `mains_evaluation_received` ÷ `mains_answer_started` |
-| **Guardrail** | Answers evaluated per active learner in week 2 must not fall |
-| **Secondary** | D7 return; activation rate within 48h |
+| **Primary metric** | First-answer completion rate = evaluation received ÷ answer screen opened, within 24h |
+| **Guardrail** | Answers evaluated per learner must not fall |
+| **Secondary** | Activation within 48h; D7 return |
 | **Control** | First Mains task is whatever the planner's priority ordering selects |
 | **Treatment** | First Mains task is constrained to `marks === 10` |
-| **Implementation** | `src/lib/planner.ts`, "FIRST-ANSWER RAMP" |
+| **Implementation** | `src/lib/planner.ts`, "FIRST-ANSWER RAMP", gated by `assignVariant('first_answer_ramp', ...)` |
 
-**Result.** Measured against the synthetic cohort in
-[`mentor-analytics`](https://github.com/Vishal-bhandary/mentor-analytics).
-Shipped to 100% because the guardrail held.
+### Readout
 
-**The honest caveat.** This is a synthetic measurement on generated behaviour.
-It validates the pipeline — instrument, find the leak, ship the fix, measure
-the same funnel again — not the behavioural claim. On real traffic this runs
-as a two-week 50/50 split before it ships.
+| Metric | Control | Treatment | Lift | 95% CI | p |
+|---|---|---|---|---|---|
+| First-answer completion | 44.4% (63/142) | 51.4% (57/111) | **+7.0pp** | [-5.4, +19.4] | 0.27 |
+| Activation within 48h | 37.1% (66/178) | 38.5% (62/161) | +1.4pp | [-8.9, +11.8] | 0.79 |
+| D7 return | 42.1% (75/178) | 35.4% (57/161) | -6.7pp | [-17.1, +3.6] | 0.20 |
+
+Guardrails held: answers evaluated per learner 4.80 → 4.48 (t = -0.64, not
+significant). Prelims attempted per learner fell 80.4 → 74.7, which is
+directional only - no test was applied, and it is on the watch list rather than
+in the decision.
+
+### Decision: do not ship. Keep the flag at 50%.
+
+The honest reading is not "the fix did not work". It is **"this test could not
+have told us either way"**. The minimum detectable effect at this sample was
+**25.1 percentage points**; the observed effect was 7.0. Detecting a 7pp effect
+at 80% power needs roughly **802 first answers per arm**, about 6.3x what we
+had.
+
+Three things follow, and they are the decision:
+
+1. **The flag stays on at 50%** and keeps accruing. Turning it off would
+   discard a directionally correct effect that matches the observational gap.
+2. **Shipping to 100% is not justified**, because an effect we cannot measure
+   is an effect we cannot defend when it later needs to be removed.
+3. **D7 at -6.7pp is noise at this n** (CI spans zero), but it points the wrong
+   way and it is the metric a smaller first answer could plausibly hurt. It is
+   the stopping condition: if D7 is still negative when the primary reaches
+   significance, the ramp does not ship regardless of the primary.
+
+Full numbers and the power calculation:
+[`results/06_experiment_results.md`](https://github.com/Vishal-bhandary/mentor-analytics/blob/main/results/06_experiment_results.md)
+and [`results/08_power.md`](https://github.com/Vishal-bhandary/mentor-analytics/blob/main/results/08_power.md).
+
+**The honest caveat.** This is a measurement on *synthetic* behaviour. It
+validates the pipeline - instrument, find the leak, build the fix, run the
+test, read the power, decide - not the behavioural claim.
 
 ---
 

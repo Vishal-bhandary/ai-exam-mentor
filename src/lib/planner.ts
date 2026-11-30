@@ -2,6 +2,7 @@ import type { DayPlan, LearnerState, MCQAttempt, PlanTask, Paper } from '../type
 import { MCQS } from '../data/mcqs'
 import { MAINS } from '../data/mains'
 import { TOPICS, TOPIC_BY_ID } from '../data/syllabus'
+import { assignVariant } from './analytics'
 import { dueCards, isoDate } from './srs'
 
 // ---------------------------------------------------------------------------
@@ -125,21 +126,32 @@ export function generatePlan(state: LearnerState, date = isoDate()): DayPlan {
   if (budget.mains === 1) {
     const attempted = new Set(state.mainsAttempts.map((a) => a.questionId))
 
-    // FIRST-ANSWER RAMP (shipped 2026-11, see mentor-analytics/docs/teardown.md).
+    // FIRST-ANSWER RAMP - EXP-01. RUNNING, NOT SHIPPED.
     //
     // The funnel showed the largest single activation leak between
     // `mains_answer_started` and `mains_evaluation_received`: learners opened
     // the writing screen and left. Abandoners' median word count was far below
-    // the limit and median time on screen under two minutes — the shape of
-    // someone who looked at a blank box against a 250-word, 15-mark task and
-    // decided not today.
+    // the limit and median time on screen under two minutes - the shape of
+    // someone who looked at a blank box and a 250-word, 15-mark task and
+    // decided not today. First-ever attempts on a 15-marker completed at
+    // 38.7%; on a 10-marker, 57.3%.
     //
-    // A learner who has never had an answer evaluated gets a 10-marker at 150
-    // words instead. Same mechanic, roughly 40% less to write before the
-    // product can show them what it does.
+    // The hypothesis is that constraining a learner's FIRST EVER answer to a
+    // 10-mark, 150-word item recovers part of that gap.
+    //
+    // It is behind a flag because the first readout did not support shipping:
+    // +7.0pp on the primary metric, 95% CI [-5.4, +19.4], p = 0.27, against a
+    // minimum detectable effect of 25.1pp at that sample. The effect is
+    // directionally right and matches the observational gap, and the test
+    // could not have resolved it either way - which is a reason to keep
+    // collecting, not a reason to ship.
+    //
+    // Readout: mentor-analytics/results/06_experiment_results.md
+    // Power:   mentor-analytics/results/08_power.md
     const isFirstEver = state.mainsAttempts.length === 0
+    const inRamp = assignVariant('first_answer_ramp', ['control', 'treatment']) === 'treatment'
     const eligible = MAINS.filter((m) => !attempted.has(m.id))
-    const ramped = isFirstEver ? eligible.filter((m) => m.marks === 10) : eligible
+    const ramped = isFirstEver && inRamp ? eligible.filter((m) => m.marks === 10) : eligible
 
     const pool = ramped.length > 0 ? ramped : eligible
     const q =
@@ -150,7 +162,7 @@ export function generatePlan(state: LearnerState, date = isoDate()): DayPlan {
       id: `${date}:mains:${q.id}`,
       kind: 'mains',
       title: `Write one ${q.marks}-marker`,
-      subtitle: isFirstEver
+      subtitle: isFirstEver && inRamp
         ? `${q.paper} · ${q.wordLimit} words · your first one is a short one`
         : `${q.paper} · ${q.wordLimit} words · evaluated against a published rubric`,
       topicId: q.topicId,
