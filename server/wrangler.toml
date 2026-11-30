@@ -1,0 +1,10 @@
+name = "mentor-evaluator"
+main = "src/worker.ts"
+compatibility_date = "2024-12-30"
+compatibility_flags = ["nodejs_compat"]
+
+# ALLOWED_ORIGIN must be set to your Pages origin so the browser app can call
+# this Worker and nothing else can. Set the key as a secret, never here:
+#   npx wrangler secret put ANTHROPIC_API_KEY
+[vars]
+ALLOWED_ORIGIN = "https://vishal-bhandary.github.io"

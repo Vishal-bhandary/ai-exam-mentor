@@ -1,0 +1,26 @@
+{
+  "name": "ai-exam-mentor",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "An AI-powered UPSC CSE mentor MVP: adaptive daily plan, prelims practice, Mains answer evaluation, spaced revision and streaks. Fully instrumented for PostHog.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test:scorer": "node scripts/run-ts.mjs scripts/validate-scorer.ts"
+  },
+  "dependencies": {
+    "posthog-js": "1.194.4",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.4",
+    "typescript": "5.6.3",
+    "vite": "5.4.11"
+  }
+}
