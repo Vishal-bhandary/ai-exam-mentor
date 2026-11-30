@@ -1,4 +1,25 @@
-import type { MainsQuestion } from '../types'
+export interface RubricCriterion {
+  id: string
+  label: string
+  /** Maximum marks this criterion can contribute. */
+  weight: number
+  descriptor: string
+  /** Concepts an examiner expects. Alternatives separated by `|`. */
+  expectedConcepts: string[]
+}
+
+export interface MainsQuestion {
+  id: string
+  topicId: string
+  paper: 'GS1' | 'GS2' | 'GS3' | 'GS4'
+  year?: number
+  text: string
+  marks: 10 | 15
+  wordLimit: 150 | 250
+  directive: 'Discuss' | 'Examine' | 'Critically examine' | 'Elucidate' | 'Comment' | 'Analyse'
+  rubric: RubricCriterion[]
+  modelAnswer: string
+}
 
 // ---------------------------------------------------------------------------
 // Mains answer-writing bank.

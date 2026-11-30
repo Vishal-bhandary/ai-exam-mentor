@@ -1,99 +1,124 @@
-# Mentor — an AI prep partner for UPSC CSE
+# Mentor — an AI prep partner for UPSC Civil Services
 
 **[Open the live app →](https://vishal-bhandary.github.io/ai-exam-mentor/)**
-No signup, no key, nothing to install. It works for every visitor.
+No signup, no key, nothing to install.
 
-A working MVP of an AI-powered mentor for the UPSC Civil Services Examination:
-it plans the learner's day, marks their Mains answers against a published
-rubric, schedules what they got wrong, and tracks whether any of it is working.
+A working product, not a prototype: ten screens, a mentor that retrieves
+rather than invents, 20 topics written up at three depths, 70 practice
+questions, spaced revision, answer marking against published rubrics, and a
+typed analytics contract behind all of it.
 
-This is one of three connected repositories:
+![Dashboard](docs/screenshots/dashboard.png)
+
+One of three connected repositories:
 
 | Repo | What it is |
 |---|---|
 | **ai-exam-mentor** *(this one)* | The product. |
-| [mentor-analytics](https://github.com/Vishal-bhandary/mentor-analytics) | The PostHog instrumentation and the SQL teardown of this product's funnel and retention — including the drop-off it found and the fix that shipped here in response. |
-| [llm-answer-eval](https://github.com/Vishal-bhandary/llm-answer-eval) | How far an LLM can be trusted to mark a Mains answer, measured against human scoring. |
-
-![Today's plan](docs/screenshots/today.png)
+| [mentor-analytics](https://github.com/Vishal-bhandary/mentor-analytics) | PostHog instrumentation and the SQL teardown of this product's funnel — the drop-off it found, the fix built, and the experiment readout that did not support shipping it. |
+| [llm-answer-eval](https://github.com/Vishal-bhandary/llm-answer-eval) | How far an LLM can be trusted to mark a Mains answer, measured. |
 
 ---
 
-## What it does
+## Try it in three minutes
 
-**Daily plan.** Sized to a time budget the learner commits to at onboarding,
-ordered by revision debt → measured weakness → stated weakness → syllabus
-yield. Over-planning is the commonest cause of day-2 churn in a study product;
-a plan you cannot finish turns a streak into a guilt trip.
-
-**Prelims practice.** 33 questions with full explanations and — the part most
-banks skip — a rationale for *each distractor*: why the option you chose was
-attractive. Wrong answers re-enter the revision queue via SM-2.
-
-**Mains answer evaluation.** The reason the product exists. Every question
-carries a weighted rubric, shown *before* writing. Answers are scored criterion
-by criterion, and the engine that produced the score is labelled on every
-result.
-
-![Mains evaluation](docs/screenshots/mains-evaluation.png)
-
-**Spaced revision.** SM-2 with per-item ease factors, most-lapsed items first.
-
-**Progress.** Accuracy by topic, answer-writing trend, consistency heatmap.
-
-**Event Inspector.** A live view of the analytics stream, in the product. Open
-it from the bottom-right corner — you can read every event this app emits
-without a PostHog login.
-
-![Event inspector](docs/screenshots/event-inspector.png)
+1. **Open the link and load Ananya Sharma** — a beginner from the demo set. The
+   banner tells you whose data you are looking at, and every number on screen
+   is computed from her seeded attempts rather than asserted.
+2. **Go to AI Mentor and ask** *"What is the difference between Fundamental
+   Rights and DPSPs?"* You get a comparison table, the confusion note written
+   for that exact pair, the sources, and a trace line saying which entries were
+   retrieved.
+3. **Then ask** *"Why am I getting Polity questions wrong?"* It reads her
+   actual attempt record and names the topics. Ask it about Brazil and it
+   tells you it does not know.
 
 ---
 
-## The two decisions worth arguing about
+## The decision that shapes everything
 
-### 1. The API key is never in the browser
+**The mentor retrieves. It does not generate.**
 
-The app is a static site. Shipping an Anthropic key in the bundle would make
-the demo "work" and would also publish the key to anyone who opens devtools.
-
-So evaluation has two engines behind one interface:
-
-- **Default — `rubric-offline`.** A transparent scorer measuring concept
-  coverage against the rubric, structure, directive alignment and word
-  discipline. Needs nothing. Works for every visitor.
-- **Optional — `claude-live`.** The Cloudflare Worker in [`/server`](server),
-  which holds the key, pins CORS to one origin, caps input size and rate-limits
-  per IP. Enabled by setting `VITE_AI_ENDPOINT`.
-
-Full reasoning: [ADR-001](docs/decisions.md).
-
-### 2. The offline scorer does not pretend to understand
-
-It is lexical. It can verify a concept is *present*; it cannot verify it was
-used well. Two things follow:
-
-**It is calibrated, and the calibration is a test that gates the deploy.**
-`npm run test:scorer` asserts the scorer separates three constructed bands:
+Ask a model about Article 32 and it answers confidently whether or not it is
+right, and a student cannot tell the difference. So the factual path has no
+generative step: classify the intent, resolve the topic, retrieve the entry,
+compose from what was retrieved, show the sources.
 
 ```
-                      content criteria only
-  band                gold   off-topic   padded
-  ----------------------------------------------
-  mean                 82%          3%       0%
-  separation (gold - off-topic): 79 points
+question → intent → topic → retrieval → composition → sources + next actions
 ```
 
-**It never awards the top band.** Content criteria are capped at 85%, because
-the distance between "mentions fiscal federalism" and "argues about fiscal
-federalism" is exactly what a lexical scorer cannot see. Reserving that band
-costs the learner nothing and stops the product asserting a certainty it does
-not have.
+The mentor **cannot** state a constitutional article that is not in the
+knowledge base, because it has nothing to state it from. The cost is that it
+knows twenty topics and says so when you leave them — visible within about
+four questions. That is the right trade for an exam product.
 
-Both of these were found by writing the test, not by inspection. The first run
-caught two real defects: the scorer missed a synonym the model answer itself
-used, and restating the question scored 45% on one question because the
-question contains the rubric's keywords. Both are fixed in the scorer, not by
-moving the thresholds.
+With `VITE_AI_ENDPOINT` configured, the *same retrieval* feeds Claude through
+the Worker in [`/server`](server), which is retrieval-augmented generation in
+the ordinary sense. The retrieval stays authoritative either way.
+
+[ADR-006](docs/decisions.md) has the full argument.
+
+![AI Mentor](docs/screenshots/mentor.png)
+
+---
+
+## What is in it
+
+| Screen | What it does |
+|---|---|
+| **Dashboard** | Today's plan, your vitals, and one recommendation derived from your record — or an admission that there is nothing to derive from yet. |
+| **AI Mentor** | Explain, compare, test, analyse mistakes, make notes, plan, or talk you back after a bad week. Eight intents, each composed differently. |
+| **My Study Plan** | Seven days. Move a task or shrink the day — a plan that silently grows is how preparation gets abandoned. |
+| **Learn** | 20 topics in four stages: understand, explore, practise, review. Three explanation depths each. |
+| **Practice** | Five modes including a weak-areas set drawn from what you have got wrong, and a timed set at real exam pacing. |
+| **Mock Tests** | Sectional tests, and a plain explanation of why there is no full-length paper. |
+| **Revision** | SM-2 scheduling with per-item ease factors. Most-lapsed first. |
+| **Performance** | Accuracy by subject and topic, trend across attempt blocks, consistency. Empty when there is nothing measured. |
+| **My Library** | Notes, summaries and answers you saved, each keeping its topic. |
+| **Profile** | Settings, what the build actually contains, and how it is wired. |
+
+---
+
+## Honesty is a feature here, not a disclaimer
+
+Four places where the product says something awkward rather than something
+flattering:
+
+- **The mentor refuses.** Out-of-scope questions get *"I do not have verified
+  material on that, so I am not going to improvise"* and a list of what it does
+  hold.
+- **The marker caps itself.** The offline scorer never awards the top band on a
+  content criterion, because it can verify a concept is present but not that it
+  was used well. The result screen says so.
+- **Empty screens stay empty.** Performance with no attempts says so instead of
+  rendering a placeholder chart.
+- **Missing features explain themselves.** No full-length mock, no PDF upload —
+  both with the reason in the interface.
+
+---
+
+## Four things the tests caught
+
+Each is gated in CI. None was found by looking.
+
+| Test | What it caught |
+|---|---|
+| `npm run test:data` | Two topics with no practice questions and two explanations too short to be useful — dead ends a learner would hit before anyone else did. |
+| `npm run test:mentor` | Four routing bugs, including `/haven'?t/` which could never match because the normaliser strips apostrophes to spaces, so *"I haven't studied"* fell through to the explainer. |
+| `npm run test:scorer` | The scorer missing a synonym its own model answer used, and question-echo scoring 45% — restating the prompt earned marks, because the question contains the rubric's keywords. |
+| Type-checked event union | An undeclared `practice_started` event, caught at compile time rather than as a hole in a funnel three weeks later. |
+
+```
+  question                                             intent     topic
+  ------------------------------------------------------------------------
+  Explain the difference between FR and DPSPs          compare    Fundamental Rights
+  Why is judicial review important?                    socratic   Judiciary
+  Why am I getting Polity questions wrong?             analyse    —
+  What is the capital of Brazil?                       unknown    —
+
+  23 cases routed correctly
+```
 
 ---
 
@@ -111,15 +136,15 @@ npm run dev
 |---|---|
 | `npm run dev` | Dev server at `localhost:5173`. |
 | `npm run build` | Typecheck and production build. |
-| `npm run test:scorer` | Scorer calibration. Gates the deploy. |
-| `npm run typecheck` | `tsc --noEmit`. |
+| `npm run test:data` | Curriculum, knowledge base and seed integrity. |
+| `npm run test:mentor` | Intent routing and grounding. |
+| `npm run test:scorer` | Answer-marker calibration. |
 
-Everything is optional configuration — copy `.env.example` to `.env` if you
-want PostHog or live evaluation. Without it the app runs fully, with a no-op
-analytics shim and the offline scorer.
+Everything else is optional — copy `.env.example` to `.env` for PostHog or live
+marking. Without it the app runs fully.
 
-> **Note:** if your shell has `NODE_ENV=production` set, use
-> `npm install --include=dev`, or npm will silently skip the build toolchain.
+> If your shell has `NODE_ENV=production`, use `npm install --include=dev`, or
+> npm silently skips the build toolchain.
 
 ---
 
@@ -127,26 +152,33 @@ analytics shim and the offline scorer.
 
 ```
 src/
-├── data/            syllabus, 33 MCQs, 8 Mains questions with rubrics
+├── data/
+│   ├── curriculum.ts    7 subjects, 20 topics with objectives and prerequisites
+│   ├── knowledge.ts     the retrieval corpus — 3 depths, grouped points, sources
+│   ├── questions.ts     70 questions, each with per-distractor rationale
+│   ├── mains.ts         8 questions with published weighted rubrics
+│   └── personas.ts      the demo dataset, seeded as real records
 ├── lib/
-│   ├── analytics.ts   typed event contract — every event declared here
-│   ├── evaluator.ts   two scoring engines behind one interface
-│   ├── planner.ts     daily plan generation
-│   ├── srs.ts         SM-2
-│   └── store.ts       reducer + localStorage + streak accounting
-├── components/      one file per screen
-scripts/
-└── validate-scorer.ts  the calibration test
-server/              Cloudflare Worker for live Claude evaluation
-docs/                PRD, metrics, ADRs, experiments
+│   ├── mentor.ts        intent → topic → retrieval → composition
+│   ├── analytics.ts     typed event contract; every event declared here
+│   ├── evaluator.ts     two marking engines behind one interface
+│   ├── session.ts       plan generation, derived figures, persona loading
+│   ├── reducer.ts       all state transitions
+│   └── srs.ts           SM-2
+├── screens/             one file per destination
+scripts/                 the three gated tests
+server/                  Cloudflare Worker for live Claude marking
+docs/                    PRD, metrics, 9 ADRs, 9 experiments
 ```
 
 React 18 + TypeScript + Vite. No CSS framework, no chart library, no state
-library — the charts and the heatmap are hand-rolled SVG. Three runtime
-dependencies in total, of which one is `posthog-js`.
+library — charts and the heatmap are hand-rolled SVG. Strict TypeScript
+including `noUncheckedIndexedAccess`.
 
-TypeScript is strict, including `noUncheckedIndexedAccess`. The build fails on
-a type error and CI fails on a calibration regression.
+**The analytics SDK is not in the first-paint path.** It loads on demand, and
+when no PostHog key is set at build time Vite proves the import unreachable and
+drops it entirely — so the public demo ships 428 kB with no analytics code at
+all, and a configured build gets it as a deferred 174 kB chunk.
 
 ---
 
@@ -155,27 +187,29 @@ a type error and CI fails on a calibration regression.
 | Document | What is in it |
 |---|---|
 | [PRD.md](docs/PRD.md) | The problem, who it is for, what is out of scope and why, success bars, known gaps. |
-| [metrics.md](docs/metrics.md) | North star, metric tree, full event taxonomy, and the definitions of activation and retention that the SQL and the product share. |
-| [decisions.md](docs/decisions.md) | Five ADRs, each with the cost we accepted. |
-| [experiments.md](docs/experiments.md) | Five experiment specs. One is shipped; its result is measured in the analytics repo. |
+| [metrics.md](docs/metrics.md) | North star, metric tree, the full event taxonomy, and the definitions the SQL and the product share. |
+| [decisions.md](docs/decisions.md) | Nine ADRs, each with the cost accepted. |
+| [experiments.md](docs/experiments.md) | Nine experiment specs. One has a readout, and it did not support shipping. |
 
 ---
 
-## Honest limitations
+## What is wrong with it
 
-1. **The question bank is LLM-generated and not reviewed by a subject expert.**
-   It exercises the product loop. Do not prepare from it. Measuring how far
-   LLM-authored assessment content can be trusted is the job of
-   [llm-answer-eval](https://github.com/Vishal-bhandary/llm-answer-eval).
-2. **All state is local to the browser.** No account, no sync. Clearing site
-   data resets everything. [ADR-002](docs/decisions.md) covers why, and when
-   that stops being the right call.
-3. **No evidence from real learners.** Every behavioural claim in the PRD is a
-   hypothesis with an experiment attached. The funnel numbers in the analytics
-   repo are measured against *synthetic* behaviour and validate the pipeline,
-   not the claim.
-4. **`pyqWeight` is a product heuristic, not a published statistic.** It orders
-   topics internally and is never shown to the learner as data.
+1. **The content is LLM-written and not expert-reviewed.** Twenty topics and 70
+   questions, spot-checked by hand, carrying their sources so you can verify
+   them. Enough to exercise the product; not enough to prepare from. The
+   product says this on the Profile screen, not only here.
+2. **No question is a verified past paper.** `source` is a field on every
+   question and nothing in the repository is marked `pyq-verified`, because
+   nothing has been checked against a real paper. The data test fails the build
+   if anything claims otherwise.
+3. **The mentor knows twenty topics.** Outside them it refuses. That is by
+   design and it is still a limitation.
+4. **No real learners.** Every behavioural claim is a hypothesis with an
+   experiment attached. The funnel numbers in the analytics repo are measured
+   against *synthetic* behaviour and validate the pipeline, not the claim.
+5. **Local state only.** No account, no sync. Clearing site data deletes
+   everything.
 
 ---
 

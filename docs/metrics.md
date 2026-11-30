@@ -8,7 +8,11 @@ read it, and nothing in the product calls `capture()` with a string literal.
 
 ## 1. The north star
 
-**Weekly answers evaluated per active learner.**
+**Weekly meaningful learning sessions per active learner.**
+
+A session counts only if actual learning happened in it — the definition is in
+the table below. Opening the app does not count, and nor does a single message
+to the mentor, because a chatbot metric rewards chatting rather than learning.
 
 | Candidate | Why not |
 |---|---|
@@ -45,6 +49,7 @@ having neither, because someone will act on the wrong one.
 | Term | Definition |
 |---|---|
 | **Signup** | First `onboarding_completed` event for a `distinct_id`. |
+| **Meaningful learning session** | A session containing at least one of: `mcq_set_completed`, `mains_evaluation_received`, `revision_session_completed`, `study_plan_task_completed`, or a `mentor_message_sent` followed by a `mentor_action_taken`. Opening the app is not one. Sending one message to the mentor is not one. |
 | **Activated** | Within 48 hours of signup: `onboarding_completed` AND ≥ 5 `mcq_attempted` AND ≥ 1 `mains_evaluation_received`. |
 | **Active day** | A day with ≥ 1 `task_completed`. |
 | **DN retention** | Learner has an `app_opened` on the day exactly N days after signup. |
@@ -111,6 +116,57 @@ single largest activation leak is invisible.
 | `streak_broken` | `previous_length`, `days_missed` |
 | `revision_due_shown` | `due_count` |
 | `revision_session_completed` | `item_count`, `recalled` |
+
+### The mentor
+
+| Event | Properties | Fires when |
+|---|---|---|
+| `mentor_message_sent` | `conversation_id`, `intent`, `topic_id`, `grounded`, `chars` | A question is asked. `grounded` is the important one — it records whether the knowledge base could answer. |
+| `mentor_action_taken` | `action_kind`, `topic_id`, `intent` | A suggested follow-up is used. |
+| `mentor_ungrounded` | `chars` | The mentor refused rather than improvised. |
+| `explanation_level_changed` | `level` | Depth switched. |
+
+`mentor_ungrounded` is the coverage metric. Its rate against
+`mentor_message_sent` answers the only question that matters about a
+retrieval mentor: how often is a learner asking something the knowledge base
+does not hold. Rising means the next twenty topics should be chosen from what
+people actually asked, not from the syllabus weighting.
+
+### Study plan
+
+| Event | Properties |
+|---|---|
+| `study_plan_task_completed` | `task_id`, `kind`, `topic_id`, `est_minutes` |
+| `study_plan_task_rescheduled` | `task_id`, `kind`, `from_date`, `to_date` |
+| `study_plan_shrunk` | `date`, `dropped` |
+
+Rescheduling and shrinking are deliberately *not* failure events. A learner who
+moves a task is still engaged; one who silently misses it is the one at risk.
+Counting them as the same thing is how a retention problem gets missed.
+
+### Learning, library and assessment
+
+| Event | Properties |
+|---|---|
+| `topic_opened` | `topic_id`, `subject`, `stage` |
+| `practice_started` | `mode`, `topic_id`, `count` |
+| `library_item_saved` | `kind`, `topic_id` |
+| `revision_scheduled` | `topic_id` |
+| `diagnostic_started` | `question_count` |
+| `diagnostic_completed` | `score`, `of`, `duration_ms` |
+| `mock_started` / `mock_completed` | `mock_id`, `question_count`, `score`, `of`, `duration_ms` |
+
+### Navigation and demo
+
+| Event | Properties |
+|---|---|
+| `screen_viewed` | `screen`, `arg` |
+| `persona_loaded` / `persona_cleared` | `persona_id` |
+
+`persona_loaded` matters for analysis hygiene, not for product insight: any
+session carrying it is a demo session and must be excluded from activation and
+retention numbers. A funnel that silently includes demo traffic is worse than
+no funnel.
 
 ### Monetisation and experiments
 

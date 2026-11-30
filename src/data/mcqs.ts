@@ -1,4 +1,23 @@
-import type { MCQ } from '../types'
+export type LegacyPaper = 'GS1' | 'GS2' | 'GS3' | 'GS4' | 'CSAT' | 'CA'
+export type LegacyDifficulty = 'easy' | 'moderate' | 'hard'
+
+/**
+ * The original authored bank. Its topic ids belong to the pre-curriculum
+ * syllabus; `data/questions.ts` remaps them. Kept in this shape so the
+ * remapping is visible rather than hidden in an edit.
+ */
+export interface MCQ {
+  id: string
+  topicId: string
+  paper: LegacyPaper
+  difficulty: LegacyDifficulty
+  stem: string
+  options: [string, string, string, string]
+  answer: 0 | 1 | 2 | 3
+  explanation: string
+  distractors: [string, string, string, string]
+  source?: string
+}
 
 // ---------------------------------------------------------------------------
 // Prelims question bank.

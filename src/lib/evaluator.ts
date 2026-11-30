@@ -1,4 +1,5 @@
-import type { CriterionScore, MainsAttempt, MainsQuestion } from '../types'
+import type { MainsQuestion } from '../data/mains'
+import type { CriterionScore, MainsAttempt } from '../types'
 
 // ---------------------------------------------------------------------------
 // Mains answer evaluation — two engines behind one interface.

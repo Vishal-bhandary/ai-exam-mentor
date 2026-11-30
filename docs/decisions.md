@@ -135,3 +135,110 @@ that was never the bottleneck.
 product, and an evaluator may read that as incompleteness rather than
 sequencing. It is labelled in the UI as a deliberate omission with the reason,
 which is the only honest way to ship a stub.
+
+---
+
+## ADR-006 — The mentor retrieves; it does not generate
+
+**Status:** accepted
+
+**Context.** The obvious build for "AI mentor" is a chat box in front of a
+model. It is a day's work and it demos beautifully.
+
+**Decision.** The mentor is a retrieval pipeline: classify intent, resolve the
+topic, retrieve the entry from `src/data/knowledge.ts`, compose a reply from
+what was retrieved, attach the sources. There is no generative step in the
+default path.
+
+**Rationale.** A model asked about Article 32 will answer confidently whether
+or not it is right, and a student has no way to tell the difference. Spec §15
+requires that the product never fabricate constitutional articles, dates or
+examination questions. The only way to *guarantee* that rather than prompt for
+it is to remove the generative step from the factual path. The mentor cannot
+state an article that is not in the knowledge base, because it has nothing to
+state it from.
+
+**Cost we accepted.** It knows twenty topics and nothing else. Ask it about
+Brazil and it says so. That is a real product limitation and it is visible
+within about four questions. We take it because a confident wrong answer on
+the Constitution is worse than an admitted gap — the learner cannot catch the
+first and can route around the second.
+
+**What this is not.** It is not an argument against using a model here. The
+live path (`composeLivePrompt`) hands the *same retrieved context* to Claude
+through the Worker, which is retrieval-augmented generation in the ordinary
+sense. The retrieval stays authoritative either way; what changes is who does
+the prose.
+
+---
+
+## ADR-007 — Demo personas seed real records rather than render fake numbers
+
+**Status:** accepted
+
+**Context.** Spec §5 says never display invented personal performance data.
+Spec §18–§24 supply ten students with streaks, accuracy and study histories,
+and §31 asks for a three-minute demo as one of them. Those two things look
+contradictory.
+
+**Decision.** Loading a persona writes the §21–§24 records into state as
+actual attempts, activity and plan tasks. Every figure the product then shows
+is computed from those records by the same code paths a real learner uses. A
+banner names the loaded persona for as long as it is loaded.
+
+**Rationale.** The spec's prohibition is against *asserting* performance the
+product has not measured. Seeding measurable records and then measuring them
+is not that. It also means the demo exercises the real derivation: if
+`topicAccuracy` is wrong, the persona's dashboard is visibly wrong too, which
+a hardcoded "68%" would have hidden.
+
+**Cost we accepted.** Loading a persona replaces the current state. There is
+no merge, and no undo beyond starting empty.
+
+---
+
+## ADR-008 — No full-length mock, and no PDF upload
+
+**Status:** accepted
+
+**Context.** Both are on the spec's feature list (§9, §13) and both are easy to
+put a button on.
+
+**Decision.** Neither ships. The Mock Tests screen offers sectional tests with
+real exam timing and says in the interface why the full-length paper is absent.
+The Library screen says the same about uploads.
+
+**Rationale.** A full prelims mock is 100 questions across the whole syllabus
+in a particular difficulty distribution. This build has 70 authored questions
+across 20 topics. Assembling 100 from that means repetition and a coverage
+profile that does not resemble the real paper — and a mock that misrepresents
+the paper teaches the wrong pacing, which is worse than not offering one.
+Uploads are the same shape of problem: accepting a file means answering
+questions about content nobody has verified, which is the opposite of what
+ADR-006 is for.
+
+**Cost we accepted.** Two visibly missing features on a feature list. Stating
+the reason in the product is the only honest way to ship a gap.
+
+---
+
+## ADR-009 — The analytics SDK is not in the first-paint path
+
+**Status:** accepted
+
+**Context.** `posthog-js` is about 174 kB, and nothing on the first screen
+needs it.
+
+**Decision.** It is imported dynamically inside the key check. Events fired
+before it arrives are buffered and replayed.
+
+**Consequence worth knowing.** When no `VITE_POSTHOG_KEY` is set at build time
+the import is provably unreachable, so Vite removes the SDK from the bundle
+entirely — the public demo ships without any analytics code at all. With a key
+configured it becomes a deferred 174 kB chunk. Both outcomes are correct; the
+first was a pleasant surprise rather than a plan.
+
+**Cost we accepted.** The buffer-and-replay path has to be right, because the
+first few events of a session are exactly the ones activation analysis depends
+on. Dropping them would be worse than loading the SDK eagerly.
+

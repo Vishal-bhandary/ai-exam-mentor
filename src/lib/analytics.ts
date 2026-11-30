@@ -1,4 +1,3 @@
-import posthog from 'posthog-js'
 
 // ---------------------------------------------------------------------------
 // Event taxonomy.
@@ -76,6 +75,35 @@ export type AnalyticsEvent =
   // --- monetisation
   | { name: 'paywall_viewed'; props: { trigger: string; day_index: number } }
   | { name: 'plan_upgrade_clicked'; props: { plan: string; trigger: string } }
+  // --- navigation and demo
+  | { name: 'screen_viewed'; props: { screen: string; arg: string } }
+  | { name: 'persona_loaded'; props: { persona_id: string } }
+  | { name: 'persona_cleared'; props: Record<string, never> }
+  // --- the mentor (spec §26)
+  | {
+      name: 'mentor_message_sent'
+      props: { conversation_id: string; intent: string; topic_id: string; grounded: boolean; chars: number }
+    }
+  | { name: 'mentor_action_taken'; props: { action_kind: string; topic_id: string; intent: string } }
+  | { name: 'mentor_ungrounded'; props: { chars: number } }
+  | { name: 'explanation_level_changed'; props: { level: string } }
+  // --- study plan
+  | { name: 'study_plan_task_completed'; props: { task_id: string; kind: string; topic_id: string; est_minutes: number } }
+  | {
+      name: 'study_plan_task_rescheduled'
+      props: { task_id: string; kind: string; from_date: string; to_date: string }
+    }
+  | { name: 'study_plan_shrunk'; props: { date: string; dropped: number } }
+  // --- learning and library
+  | { name: 'topic_opened'; props: { topic_id: string; subject: string; stage: string } }
+  | { name: 'library_item_saved'; props: { kind: string; topic_id: string } }
+  | { name: 'revision_scheduled'; props: { topic_id: string } }
+  | { name: 'practice_started'; props: { mode: string; topic_id: string; count: number } }
+  // --- diagnostic and mocks
+  | { name: 'diagnostic_started'; props: { question_count: number } }
+  | { name: 'diagnostic_completed'; props: { score: number; of: number; duration_ms: number } }
+  | { name: 'mock_started'; props: { mock_id: string; question_count: number; minutes: number } }
+  | { name: 'mock_completed'; props: { mock_id: string; score: number; of: number; duration_ms: number } }
   // --- experiment exposure (PostHog feature-flag convention)
   | { name: '$feature_flag_called'; props: { $feature_flag: string; $feature_flag_response: string } }
 
@@ -90,6 +118,21 @@ const buffer: AnalyticsEvent[] = []
 /** Mirror of every event, for the in-app Event Inspector. */
 const log: Array<AnalyticsEvent & { at: string }> = []
 
+/**
+ * posthog-js is ~150 kB and nothing on the first screen needs it, so it is
+ * loaded on demand. Events fired before it arrives go into `buffer` and are
+ * replayed, which is what makes this safe — the alternative is dropping the
+ * first few events of every session, which is exactly the window that
+ * activation analysis depends on.
+ */
+type PostHog = {
+  init: (key: string, opts: Record<string, unknown>) => void
+  identify: (id: string) => void
+  capture: (name: string, props: Record<string, unknown>) => void
+  setPersonProperties: (props: Record<string, unknown>) => void
+}
+let posthog: PostHog | null = null
+
 export function initAnalytics(distinctId: string): void {
   if (!KEY) {
     // No key configured — the app still runs, and the Event Inspector still
@@ -99,26 +142,31 @@ export function initAnalytics(distinctId: string): void {
     ready = false
     return
   }
-  posthog.init(KEY, {
-    api_host: HOST,
-    person_profiles: 'identified_only',
-    capture_pageview: false,
-    autocapture: false,
-    persistence: 'localStorage',
-    bootstrap: { distinctID: distinctId },
+  void import('posthog-js').then((mod) => {
+    posthog = mod.default as unknown as PostHog
+    posthog.init(KEY, {
+      api_host: HOST,
+      person_profiles: 'identified_only',
+      capture_pageview: false,
+      autocapture: false,
+      persistence: 'localStorage',
+      bootstrap: { distinctID: distinctId },
+    })
+    posthog.identify(distinctId)
+    ready = true
+    while (buffer.length) {
+      const e = buffer.shift()
+      if (e) posthog.capture(e.name, e.props)
+    }
+  }).catch((err) => {
+    console.warn('[analytics] posthog failed to load; continuing without it', err)
   })
-  posthog.identify(distinctId)
-  ready = true
-  while (buffer.length) {
-    const e = buffer.shift()
-    if (e) posthog.capture(e.name, e.props)
-  }
 }
 
 export function track<E extends AnalyticsEvent>(event: E): void {
   log.push({ ...event, at: new Date().toISOString() })
   if (log.length > 500) log.shift()
-  if (!ready) {
+  if (!ready || !posthog) {
     buffer.push(event)
     return
   }
@@ -127,7 +175,7 @@ export function track<E extends AnalyticsEvent>(event: E): void {
 
 /** Person-level properties. Set once at onboarding, updated on plan change. */
 export function setPersonProps(props: Record<string, string | number | boolean>): void {
-  if (!ready) return
+  if (!ready || !posthog) return
   posthog.setPersonProperties(props)
 }
 

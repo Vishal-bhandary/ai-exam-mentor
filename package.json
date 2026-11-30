@@ -9,7 +9,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
-    "test:scorer": "node scripts/run-ts.mjs scripts/validate-scorer.ts"
+    "test:scorer": "node scripts/run-ts.mjs scripts/validate-scorer.ts",
+    "test:data": "node scripts/run-ts.mjs scripts/validate-data.ts",
+    "test:mentor": "node scripts/run-ts.mjs scripts/validate-mentor.ts"
   },
   "dependencies": {
     "posthog-js": "1.194.4",

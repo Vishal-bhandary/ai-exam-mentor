@@ -32,43 +32,70 @@ problem.
 
 ## 3. What it does
 
+Ten destinations, built around one loop: understand the learner, decide what
+they should do today, teach it, test it, mark it, and feed the result back
+into tomorrow's decision.
+
 | Surface | Job |
 |---|---|
-| **Daily plan** | Removes the "what do I do today" decision. Sized to a time budget the learner chose, ordered by revision debt → measured weakness → stated weakness → PYQ weight. |
-| **Prelims practice** | Builds the error record the planner needs. Every wrong answer returns through spaced repetition. The distractor rationale — *why the option you picked was attractive* — is the part that teaches. |
-| **Mains evaluation** | The reason the product exists. A weighted rubric, shown before writing, scored criterion by criterion, with the engine labelled. |
-| **Revision** | SM-2 scheduling. Most-lapsed items first, because those are what the scarce minutes should buy. |
-| **Progress** | Accuracy by topic, answer-writing trend, consistency heatmap. Answers "am I actually improving", which a streak does not. |
+| **Dashboard** | Removes the "what do I do today" decision, and shows one recommendation derived from the record — or says plainly that there is nothing to derive from yet. |
+| **AI Mentor** | Explain, compare, test, analyse mistakes, make notes, plan, or restart after a bad week. Retrieval rather than generation (ADR-006). |
+| **Study Plan** | Seven days, sized to the hours the learner committed to. Tasks can be moved or the day shrunk, because a plan that silently grows is how preparation gets abandoned. |
+| **Learn** | 20 topics in four stages — understand, explore, practise, review — at three explanation depths. |
+| **Practice** | Five modes, including a weak-areas set drawn from actual mistakes and a timed set at real exam pacing. Every wrong answer explains why the chosen option attracted. |
+| **Mock Tests** | Sectional tests at exam timing, and an explanation of why no full-length paper exists (ADR-008). |
+| **Revision** | SM-2 with per-item ease factors. Most-lapsed first, because that is what the scarce minutes should buy. |
+| **Performance** | Accuracy by subject and topic, trend across attempt blocks, consistency. Empty when nothing has been measured. |
+| **Library** | Saved notes, summaries and answers, each keeping its topic so revision can pull from them. |
+| **Profile** | Settings, what the build contains, and how it is wired — including where the data lives. |
+
+### The AI engine
+
+Eight components, per the spec, of which the first five are the interesting
+part:
+
+1. **Student profile** — target, level, hours, strengths, weaknesses, preferences.
+2. **Knowledge base** — 20 topics at three depths, with grouped points, sources and the confusions each topic attracts. Every factual claim the product makes comes from here.
+3. **Context engine** — rolling accuracy per topic, revision debt, what has been studied. It is why the mentor can say *"you have attempted 2 questions on this and got 50% right"* mid-explanation.
+4. **Orchestrator** — classifies intent across eight kinds, resolves the topic, and routes. Routing is tested: 23 cases, gated in CI.
+5. **Retrieval** — composes the reply from the retrieved entry and attaches its sources. No generative step on the factual path.
+6. **Assessment** — MCQ marking, rubric-based answer marking, error categorisation.
+7. **Recommendation** — next action from accuracy, revision debt and the plan.
+8. **Analytics** — a typed event contract; every event declared in one file.
 
 ## 4. Scope
 
 ### In
 
-- Three-step onboarding capturing attempt year, daily budget, stage, weak papers
-- Adaptive daily plan generation
-- 33-question prelims bank with explanations and per-distractor rationale
-- 8 Mains questions with published weighted rubrics and model answers
-- Two-engine answer evaluation (offline rubric scorer; optional Claude)
-- SM-2 spaced repetition across both question types
-- Streaks, activity heatmap, per-topic accuracy
-- Full PostHog instrumentation with a typed event contract
-- In-app Event Inspector
+- Seven-step onboarding including a ten-question diagnostic
+- All ten destinations above
+- 7 subjects, 20 topics with objectives and prerequisites
+- Knowledge base at three depths with sources and confusion notes
+- 70 practice questions with per-distractor rationale
+- 8 Mains questions with published weighted rubrics
+- Two marking engines behind one interface
+- SM-2 across questions, topics and answers
+- Ten demo personas, seeded as real records
+- Full analytics instrumentation with a typed contract
+- In-app event inspector
 
 ### Out, and why
 
 | Not built | Reason |
 |---|---|
-| Accounts and sync | ADR-002. The MVP must prove a habit, not a backend. |
-| Content library | ADR-005. Most expensive to build, easiest to licence later, never the bottleneck. |
-| Current affairs | Needs a daily editorial pipeline. A stale current-affairs feed is worse than none. |
-| Peer comparison / leaderboards | Plausible retention lever, and a plausible way to make an anxious cohort more anxious. Needs evidence before shipping, not after. |
+| Accounts and sync | ADR-002. Prove a habit before building a backend. |
+| Full-length mock | ADR-008. 70 questions cannot make an honest 100-question paper. |
+| PDF upload | ADR-008. Answering questions about unverified content is the opposite of ADR-006. |
+| Current affairs | Needs a daily editorial pipeline. A stale feed is worse than none. |
+| Leaderboards | A plausible retention lever and a plausible way to make an anxious cohort more anxious. Needs evidence first. |
 | Payments | No pricing decision is defensible before retention is known. |
 
 ## 5. How success is measured
 
-North star: **weekly answers evaluated per active learner.** Full metric tree,
-event taxonomy and the definitions of activation and retention are in
-[`metrics.md`](metrics.md).
+North star: **weekly meaningful learning sessions per active learner** — where
+a session counts only if actual learning happened in it, not because the app
+was opened or one message was sent. Full metric tree, event taxonomy and the
+definitions of activation and retention are in [`metrics.md`](metrics.md).
 
 | Metric | Bar for "this is working" |
 |---|---|
@@ -77,6 +104,7 @@ event taxonomy and the definitions of activation and retention are in
 | Answer completion rate | ≥ 60% of answer screens opened |
 | D7 return | ≥ 25% |
 | Answers per active learner per week | ≥ 2.0 |
+| Mentor groundedness | ≥ 85% of questions answerable from the knowledge base |
 
 These are the bars, not measurements. A measured baseline against synthetic
 behaviour is in the [`mentor-analytics`](https://github.com/Vishal-bhandary/mentor-analytics)
@@ -88,17 +116,21 @@ rather than rounded up to a win.
 
 Stated here because an MVP that claims none is lying.
 
-1. **The question bank is LLM-generated and not expert-reviewed.** It is good
-   enough to exercise the loop and not good enough to prepare from. The product
-   says so. Measuring exactly how far LLM-authored assessment content can be
-   trusted is the job of [`llm-answer-eval`](https://github.com/Vishal-bhandary/llm-answer-eval).
-2. **`pyqWeight` is a product heuristic, not a published statistic.** It orders
+1. **The content is LLM-written and not expert-reviewed.** 20 topics and 70
+   questions, spot-checked by hand and carrying their sources. Good enough to
+   exercise the product, not good enough to prepare from. The product says so
+   on the Profile screen. Measuring how far LLM-authored assessment content can
+   be trusted is the job of [`llm-answer-eval`](https://github.com/Vishal-bhandary/llm-answer-eval).
+2. **The mentor covers 20 topics.** Outside them it refuses rather than
+   improvises. `mentor_ungrounded` is instrumented precisely so the next twenty
+   can be chosen from what learners actually asked.
+3. **Topic `weight` is a product heuristic, not a published statistic.** It orders
    topics; it is not presented to the learner as data. Replacing it with real
    frequency counts from past papers is a day of work and is not done.
-3. **The offline scorer measures coverage, not comprehension.** Calibration is
+4. **The offline scorer measures coverage, not comprehension.** Calibration is
    proven (`npm run test:scorer`: 89-point separation between a model answer
    and an off-topic one). Comprehension is not, and cannot be, by this method.
-4. **No evidence from real learners.** Every behavioural claim here is a
+5. **No evidence from real learners.** Every behavioural claim here is a
    hypothesis with an experiment attached, not a finding. See
    [`experiments.md`](experiments.md).
 

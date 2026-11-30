@@ -168,3 +168,90 @@ nudge downward rather than take the answer at face value.
 
 Phase 1 needs no release at all — the data is already in `onboarding_completed`
 joined to `app_opened`. Experiments that need no code are the ones to run first.
+
+---
+
+## EXP-06 — Diagnostic in onboarding
+
+From spec §17. **This one is already built and running**, because the
+diagnostic is how the product avoids having invented performance data on day
+one — see ADR-007.
+
+**Hypothesis.** Learners who complete a short diagnostic get more relevant
+recommendations and are more likely to finish their first learning session.
+
+| | |
+|---|---|
+| **Control** | Onboarding without the diagnostic; level is self-reported |
+| **Treatment** | Ten questions across subjects before the profile screen |
+| **Primary** | First meaningful learning session completed within 48h |
+| **Guardrails** | Onboarding abandonment rate; time to first session |
+| **Events** | `diagnostic_started`, `diagnostic_completed { score, of, duration_ms }` |
+
+**The tension to watch.** The diagnostic adds ten questions to a flow whose
+largest single drop is already on the first screen. If abandonment moves, the
+right response is to shorten it to five rather than remove it, because a
+product with no measured starting point has to assert one.
+
+---
+
+## EXP-07 — Explanation level
+
+From spec §17. The mechanism is built; the experiment is not running.
+
+**Hypothesis.** Explanations pitched to the learner's level improve follow-up
+practice completion over a single standard depth.
+
+| | |
+|---|---|
+| **Control** | One explanation depth for everyone |
+| **Treatment** | Beginner / standard / advanced, defaulted from the diagnostic |
+| **Primary** | Practice set started within 10 minutes of reading an explanation |
+| **Guardrails** | Explanation abandonment; accuracy on the following set |
+| **Events** | `explanation_level_changed`, `topic_opened { stage }`, `practice_started` |
+
+**Prediction, recorded before running.** Beginners benefit and advanced
+learners do not, because the advanced text is close to what a standard
+explanation already was. If that holds, the right shipping decision is to keep
+the beginner level and drop the advanced one rather than keep all three.
+
+---
+
+## EXP-08 — Revision reminder specificity
+
+From spec §17, and a refinement of EXP-03 above.
+
+**Hypothesis.** A reminder naming the specific topics due beats a generic one.
+
+| Arm | Copy |
+|---|---|
+| A | "Your plan for today is ready." |
+| B | "Directive Principles and Inflation are due. Six minutes." |
+
+**Primary** revision session completed within 4 hours of send.
+**Guardrail** notification opt-out rate.
+
+---
+
+## EXP-09 — Study plan flexibility
+
+From spec §17. The mechanism is built — tasks can be moved or the plan shrunk
+— and the experiment is not running.
+
+**Hypothesis.** Letting learners reschedule or shrink a day reduces plan
+abandonment relative to carrying the backlog forward.
+
+| | |
+|---|---|
+| **Control** | Missed tasks roll forward and accumulate |
+| **Treatment** | Move and shrink controls, with moved tasks labelled |
+| **Primary** | Weekly plan completion rate |
+| **Guardrails** | Accumulated backlog size; average tasks per day |
+| **Events** | `study_plan_task_rescheduled`, `study_plan_shrunk`, `study_plan_task_completed` |
+
+**Why this matters more than it looks.** ADR-004 already argues that punishing
+a bad day loses the learner at their most fragile. This is the same argument
+applied to the plan rather than the streak, and it is the one place where the
+product can choose to make itself look less used in exchange for being used
+longer.
+
