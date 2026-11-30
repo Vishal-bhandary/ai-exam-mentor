@@ -163,8 +163,8 @@ export function generatePlan(state: LearnerState, date = isoDate()): DayPlan {
       kind: 'mains',
       title: `Write one ${q.marks}-marker`,
       subtitle: isFirstEver && inRamp
-        ? `${q.paper} · ${q.wordLimit} words · your first one is a short one`
-        : `${q.paper} · ${q.wordLimit} words · evaluated against a published rubric`,
+        ? `${q.wordLimit} words. Your first one is deliberately a short one.`
+        : `${q.wordLimit} words, marked against a published rubric`,
       topicId: q.topicId,
       estMinutes: q.marks === 15 ? 20 : 12,
       payloadIds: [q.id],

@@ -6,7 +6,7 @@ import { PracticeMCQ } from './components/PracticeMCQ'
 import { Progress } from './components/Progress'
 import { Revision } from './components/Revision'
 import { Today } from './components/Today'
-import { Card, Eyebrow } from './components/ui'
+import { Annotation, Region } from './components/ui'
 import { getDistinctId, initAnalytics, track } from './lib/analytics'
 import { isoDate, daysBetween } from './lib/srs'
 import { loadState, reducer, saveState } from './lib/store'
@@ -68,7 +68,7 @@ export function App() {
     return (
       <div className="shell">
         <Topbar view={view} setView={setView} minimal />
-        <main className="main">
+        <main className="sheet">
           <Onboarding onDone={(profile) => dispatch({ type: 'completeOnboarding', profile })} />
         </main>
       </div>
@@ -78,7 +78,7 @@ export function App() {
   return (
     <div className="shell">
       <Topbar view={view} setView={setView} streak={state.streak.current} />
-      <main className="main">
+      <main className="sheet">
         {view.name === 'today' && plan && (
           <Today state={state} plan={plan} onOpen={openTask} />
         )}
@@ -89,8 +89,8 @@ export function App() {
 
         {view.name === 'task' && (
           <>
-            <button className="btn btn-ghost btn-sm" style={{ marginBottom: 14 }} onClick={() => setView({ name: 'today' })}>
-              ← Back to today
+            <button className="btn btn-quiet btn-sm" style={{ margin: '26px 0 0 26px' }} onClick={() => setView({ name: 'today' })}>
+              Back to today
             </button>
 
             {view.task.kind === 'prelims' && (
@@ -140,8 +140,8 @@ export function App() {
 
       {inspector && <EventInspector onClose={() => setInspector(false)} />}
       {!inspector && (
-        <button className="fab" onClick={() => setInspector(true)}>
-          ◍ Event stream
+        <button className="ledger-toggle" onClick={() => setInspector(true)}>
+          Event stream
         </button>
       )}
     </div>
@@ -161,28 +161,27 @@ function Topbar({
 }) {
   return (
     <header className="topbar">
-      <div className="brand">
-        <span className="brand-mark" aria-hidden="true">M</span>
-        <span>Mentor</span>
-        <span className="brand-sub">· UPSC CSE</span>
-      </div>
+      <span className="wordmark">Mentor</span>
+      <span className="topbar-exam">Civil Services Examination</span>
       {!minimal && (
-        <nav className="nav" aria-label="Main">
-          <button aria-current={view.name === 'today' ? 'page' : undefined} onClick={() => setView({ name: 'today' })}>
-            Today
-          </button>
-          <button aria-current={view.name === 'progress' ? 'page' : undefined} onClick={() => setView({ name: 'progress' })}>
-            Progress
-          </button>
-          <button aria-current={view.name === 'about' ? 'page' : undefined} onClick={() => setView({ name: 'about' })}>
-            How it works
-          </button>
+        <>
+          <nav className="nav" aria-label="Main">
+            <button aria-current={view.name === 'today' ? 'page' : undefined} onClick={() => setView({ name: 'today' })}>
+              Today
+            </button>
+            <button aria-current={view.name === 'progress' ? 'page' : undefined} onClick={() => setView({ name: 'progress' })}>
+              Progress
+            </button>
+            <button aria-current={view.name === 'about' ? 'page' : undefined} onClick={() => setView({ name: 'about' })}>
+              How it works
+            </button>
+          </nav>
           {typeof streak === 'number' && streak > 0 && (
-            <span className="badge badge-ok" style={{ alignSelf: 'center', marginLeft: 6 }}>
+            <span className="streak-mark" title={`${streak}-day streak`}>
               {streak}d
             </span>
           )}
-        </nav>
+        </>
       )}
     </header>
   )
@@ -190,77 +189,78 @@ function Topbar({
 
 function ConceptBlock({ task, onDone }: { task: PlanTask; onDone: () => void }) {
   return (
-    <div className="stack fade-in">
-      <Card>
-        <Eyebrow>Concept block</Eyebrow>
-        <h1 style={{ marginTop: 6 }}>{task.title}</h1>
-        <p className="dim small" style={{ marginTop: 8 }}>
-          This slot is where a curated note or a short explainer would sit. In the MVP it is a
-          timer and a prompt, because building a content pipeline before proving the practice loop
-          retains anyone is the wrong order of work — that reasoning is written up in{' '}
-          <code className="mono">docs/PRD.md</code> under &ldquo;What we deliberately did not build&rdquo;.
-        </p>
-        <div className="callout" style={{ marginTop: 14 }}>
-          Spend {task.estMinutes} minutes on your own material for this topic, then mark it done.
-          The planner only needs the signal that you touched it.
-        </div>
-        <button className="btn btn-primary btn-block" style={{ marginTop: 16 }} onClick={onDone}>
-          Mark complete
-        </button>
-      </Card>
-    </div>
+    <Region title={task.title} note="Concept block">
+      <p className="prose dim" style={{ marginTop: 16 }}>
+        This slot is where a curated note or a short explainer belongs. In this version it is a
+        prompt and a timer, because building a content pipeline before the practice loop has shown
+        it retains anyone is the wrong order of work. That reasoning is written up in{' '}
+        <code className="mono">docs/PRD.md</code>.
+      </p>
+      <Annotation pen="blue">
+        Spend {task.estMinutes} minutes on your own material for this topic, then mark it done. The
+        planner only needs to know you touched it.
+      </Annotation>
+      <button className="btn btn-ink btn-lg" style={{ marginTop: 10 }} onClick={onDone}>
+        Mark it done
+      </button>
+    </Region>
   )
 }
 
 function About() {
   return (
-    <div className="stack fade-in" style={{ maxWidth: 720 }}>
-      <h1>How this works</h1>
-      <Card>
-        <Eyebrow>The loop</Eyebrow>
-        <p className="small dim" style={{ marginTop: 8 }}>
-          Every day the planner reads three signals — revision debt scheduled by SM-2, your rolling
-          accuracy per topic, and the papers you flagged at onboarding — and produces a plan sized
-          to the time budget you committed to. Finishing any task extends the streak. Getting a
-          question wrong puts it back in the revision queue on an interval that adapts to how often
-          you lapse on it.
+    <>
+      <div className="page-head">
+        <h1>How this works</h1>
+        <p>Four things worth knowing before you trust anything it tells you.</p>
+      </div>
+
+      <Region title="The loop">
+        <p className="prose dim" style={{ marginTop: 14 }}>
+          Each morning the planner reads three things: revision you owe, scheduled by SM-2; your
+          rolling accuracy by topic; and the papers you flagged when you set up. It builds a sheet
+          sized to the time you committed to. Finishing anything on it keeps your streak. Getting a
+          question wrong puts it back in the queue on an interval that adapts to how often you lose
+          that particular item.
         </p>
-      </Card>
-      <Card>
-        <Eyebrow>How answers are scored</Eyebrow>
-        <p className="small dim" style={{ marginTop: 8 }}>
-          Every Mains question carries a published, weighted rubric. By default your answer is
-          scored by a transparent offline engine that measures concept coverage against that rubric,
-          structure, directive alignment and word discipline. It does not read your argument, and
-          the result says so. With an evaluation endpoint configured, the same rubric is sent to
-          Claude Opus 5.5 instead.
+      </Region>
+
+      <Region title="How answers are marked">
+        <p className="prose dim" style={{ marginTop: 14 }}>
+          Every Mains question carries a published, weighted rubric, and you see it before you
+          write. By default your answer is marked by a transparent offline scorer that measures
+          concept coverage against that rubric, structure, directive alignment and word discipline.
+          It does not read your argument, and the result says so. With an evaluation endpoint
+          configured, the same rubric goes to Claude Opus 5.5 instead.
         </p>
-      </Card>
-      <Card>
-        <Eyebrow>What is measured</Eyebrow>
-        <p className="small dim" style={{ marginTop: 8 }}>
-          Open the event stream in the bottom-right corner. Every event this product emits is
-          declared in one file with a typed property shape, so a funnel built on it cannot silently
-          break when a property is renamed. The funnel, retention and cohort SQL built on these
-          events lives in a companion repository.
+      </Region>
+
+      <Region title="What is measured">
+        <p className="prose dim" style={{ marginTop: 14 }}>
+          Open the event stream in the bottom corner. Every event this product emits is declared in
+          one file with a typed property shape, so a funnel built on it cannot quietly break when a
+          property is renamed. The funnel, retention and cohort SQL built on these events lives in
+          a companion repository.
         </p>
-      </Card>
-      <Card>
-        <Eyebrow>Honest limitations</Eyebrow>
-        <ul className="small dim" style={{ marginTop: 8, paddingLeft: 18 }}>
-          <li style={{ marginBottom: 6 }}>
-            The question bank is LLM-generated and not reviewed by a subject expert. Do not prepare
-            from it.
+      </Region>
+
+      <Region title="What is wrong with it">
+        <ul className="prose dim" style={{ marginTop: 14, paddingLeft: 20 }}>
+          <li style={{ marginBottom: 9 }}>
+            The question bank was generated by a language model and has not been reviewed by a
+            subject expert. It is good enough to exercise the loop and not good enough to prepare
+            from.
           </li>
-          <li style={{ marginBottom: 6 }}>
-            All state is local to this browser. Clearing site data resets everything; there is no
+          <li style={{ marginBottom: 9 }}>
+            Everything lives in this browser. Clear your site data and it is gone. There is no
             account and no sync.
           </li>
-          <li style={{ marginBottom: 6 }}>
-            The offline scorer is a lexical proxy for examiner judgement, not a substitute for it.
+          <li>
+            The offline scorer is a lexical proxy for an examiner&rsquo;s judgement, not a
+            substitute for one.
           </li>
         </ul>
-      </Card>
-    </div>
+      </Region>
+    </>
   )
 }

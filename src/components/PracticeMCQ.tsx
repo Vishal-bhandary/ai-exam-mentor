@@ -4,9 +4,9 @@ import { PAPER_LABEL, TOPIC_BY_ID } from '../data/syllabus'
 import { track } from '../lib/analytics'
 import type { MCQAttempt } from '../types'
 import type { Recall } from '../lib/srs'
-import { Badge, Card, Eyebrow, Meter } from './ui'
+import { Annotation, Gauge, Region, Tag } from './ui'
 
-const KEYS = ['A', 'B', 'C', 'D'] as const
+const LETTERS = ['A', 'B', 'C', 'D'] as const
 
 export function PracticeMCQ({
   ids,
@@ -23,17 +23,11 @@ export function PracticeMCQ({
   const [i, setI] = useState(0)
   const [chosen, setChosen] = useState<number | null>(null)
   const [correctCount, setCorrectCount] = useState(0)
-  const [expanded, setExpanded] = useState(false)
-  const shown = useRef(Date.now())
+  const [openDistractors, setOpenDistractors] = useState(false)
+  const shownAt = useRef(Date.now())
 
   const q = questions[i]
-  if (!q) {
-    return (
-      <Card>
-        <p className="dim">No questions in this set.</p>
-      </Card>
-    )
-  }
+  if (!q) return <p className="dim">No questions in this set.</p>
 
   const answered = chosen !== null
   const isCorrect = chosen === q.answer
@@ -41,149 +35,125 @@ export function PracticeMCQ({
 
   function choose(idx: number) {
     if (answered) return
-    const ms = Date.now() - shown.current
+    const ms = Date.now() - shownAt.current
     const correct = idx === q!.answer
     setChosen(idx)
     if (correct) setCorrectCount((c) => c + 1)
 
     const attempt: MCQAttempt = {
-      mcqId: q!.id,
-      topicId: q!.topicId,
-      chosen: idx as 0 | 1 | 2 | 3,
-      correct,
-      msSpent: ms,
-      at: new Date().toISOString(),
+      mcqId: q!.id, topicId: q!.topicId, chosen: idx as 0 | 1 | 2 | 3,
+      correct, msSpent: ms, at: new Date().toISOString(),
     }
     track({
       name: 'mcq_attempted',
       props: {
-        mcq_id: q!.id,
-        topic_id: q!.topicId,
-        paper: q!.paper,
-        difficulty: q!.difficulty,
-        is_correct: correct,
-        ms_spent: ms,
-        is_revision: isRevision,
+        mcq_id: q!.id, topic_id: q!.topicId, paper: q!.paper, difficulty: q!.difficulty,
+        is_correct: correct, ms_spent: ms, is_revision: isRevision,
       },
     })
-
-    // Recall grade for SM-2. A correct answer under 25 seconds is "easy";
-    // correct but slow means the knowledge is not yet fluent, which is exactly
+    // Correct but slow means the knowledge is not fluent yet, which is exactly
     // the item worth scheduling again sooner.
-    const recall: Recall = !correct ? 'forgot' : ms < 25_000 ? 'easy' : 'hard'
-    onAttempt(attempt, recall)
+    onAttempt(attempt, !correct ? 'forgot' : ms < 25_000 ? 'easy' : 'hard')
   }
 
   function next() {
     if (i + 1 >= questions.length) {
       const summary = { attempted: questions.length, correct: correctCount }
-      track({
-        name: 'mcq_set_completed',
-        props: { ...summary, accuracy: summary.correct / summary.attempted },
-      })
+      track({ name: 'mcq_set_completed', props: { ...summary, accuracy: summary.correct / summary.attempted } })
       onFinish(summary)
       return
     }
     setI((n) => n + 1)
     setChosen(null)
-    setExpanded(false)
-    shown.current = Date.now()
+    setOpenDistractors(false)
+    shownAt.current = Date.now()
   }
 
   return (
-    <div className="stack fade-in">
-      <div className="row-between">
-        <div className="row" style={{ gap: 8 }}>
-          <Badge tone="accent">{PAPER_LABEL[q.paper] ?? q.paper}</Badge>
-          <Badge tone={q.difficulty === 'hard' ? 'bad' : q.difficulty === 'moderate' ? 'warn' : 'ok'}>
-            {q.difficulty}
-          </Badge>
-          {isRevision && <Badge tone="muted">revision</Badge>}
-        </div>
-        <span className="small faint num">
-          {i + 1} / {questions.length}
+    <Region
+      title={topic?.name ?? 'Prelims'}
+      note={`${PAPER_LABEL[q.paper] ?? q.paper}, ${q.difficulty}${isRevision ? ', revision' : ''}`}
+      aside={
+        <span className="num faint" style={{ fontSize: 13 }}>
+          {i + 1}/{questions.length}
         </span>
+      }
+    >
+      <div style={{ margin: '16px 0 24px' }}>
+        <Gauge value={i + (answered ? 1 : 0)} max={questions.length} />
       </div>
-      <Meter value={i + (answered ? 1 : 0)} max={questions.length} />
 
-      <Card>
-        {topic && <Eyebrow>{topic.name}</Eyebrow>}
-        <p className="stem" style={{ marginTop: 8 }}>
-          {q.stem}
-        </p>
+      <p className="stem">{q.stem}</p>
 
-        <div className="stack" style={{ marginTop: 18, gap: 9 }}>
-          {q.options.map((opt, idx) => {
-            const state = !answered
-              ? undefined
-              : idx === q.answer
-                ? 'correct'
-                : idx === chosen
-                  ? 'wrong'
-                  : 'muted'
-            return (
-              <button
-                key={idx}
-                className="option"
-                data-state={state}
-                disabled={answered}
-                onClick={() => choose(idx)}
-              >
-                <span className="option-key">{KEYS[idx]}</span>
-                <span className="grow">{opt}</span>
-              </button>
-            )
-          })}
-        </div>
-      </Card>
+      <div className="options">
+        {q.options.map((opt, idx) => {
+          const state = !answered
+            ? undefined
+            : idx === q.answer
+              ? 'correct'
+              : idx === chosen
+                ? 'wrong'
+                : 'muted'
+          return (
+            <button key={idx} className="option" data-state={state} disabled={answered} onClick={() => choose(idx)}>
+              <span className="option-letter">{LETTERS[idx]}</span>
+              <span className="option-text">{opt}</span>
+            </button>
+          )
+        })}
+      </div>
 
       {answered && (
-        <Card className="fade-in">
-          <div className="row-between" style={{ marginBottom: 10 }}>
-            <h3 style={{ color: isCorrect ? 'var(--ok)' : 'var(--bad)' }}>
-              {isCorrect ? 'Correct' : 'Not quite'}
+        <div className="written" style={{ marginTop: 28 }}>
+          <div className="between">
+            <h3 style={{ color: isCorrect ? 'var(--green-pen)' : 'var(--red-pen)' }}>
+              {isCorrect ? 'Right' : `You picked ${LETTERS[chosen!]}. The answer is ${LETTERS[q.answer]}.`}
             </h3>
-            <span className="xsmall faint num">
-              {((Date.now() - shown.current) / 1000).toFixed(0)}s
-            </span>
+            <span className="xsmall faint num">{((Date.now() - shownAt.current) / 1000).toFixed(0)}s</span>
           </div>
-          <p className="small dim">{q.explanation}</p>
+
+          <p className="prose-sm dim" style={{ marginTop: 10 }}>
+            {q.explanation}
+          </p>
 
           {!isCorrect && q.distractors[chosen!] && (
-            <div className="callout callout-warn" style={{ marginTop: 12 }}>
-              <strong>Why {KEYS[chosen!]} attracted you: </strong>
-              {q.distractors[chosen!]}
-            </div>
+            <Annotation>
+              <strong>Why {LETTERS[chosen!]} pulled you in.</strong> {q.distractors[chosen!]}
+            </Annotation>
           )}
 
-          {!expanded ? (
+          {!openDistractors ? (
             <button
-              className="btn btn-ghost btn-sm"
-              style={{ marginTop: 12 }}
+              className="btn btn-quiet btn-sm"
+              style={{ marginTop: 10 }}
               onClick={() => {
-                setExpanded(true)
+                setOpenDistractors(true)
                 track({ name: 'mcq_explanation_expanded', props: { mcq_id: q.id, was_correct: isCorrect } })
               }}
             >
-              Why the other options are wrong ↓
+              Why the others are wrong
             </button>
           ) : (
-            <div className="stack fade-in" style={{ marginTop: 12, gap: 8 }}>
+            <div className="stack-s written" style={{ marginTop: 14 }}>
               {q.distractors.map((d, idx) =>
                 d && idx !== chosen ? (
-                  <div key={idx} className="small dim">
-                    <strong style={{ color: 'var(--text)' }}>{KEYS[idx]}.</strong> {d}
-                  </div>
+                  <p key={idx} className="prose-sm dim" style={{ margin: 0 }}>
+                    <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{LETTERS[idx]}.</strong> {d}
+                  </p>
                 ) : null,
               )}
             </div>
           )}
 
-          <button className="btn btn-primary btn-block" style={{ marginTop: 16 }} onClick={next}>
-            {i + 1 >= questions.length ? 'Finish set' : 'Next question'}
-          </button>
-        </Card>
+          <div className="inline" style={{ marginTop: 26 }}>
+            <button className="btn btn-ink btn-lg" onClick={next}>
+              {i + 1 >= questions.length ? 'Finish the set' : 'Next question'}
+            </button>
+            {isCorrect && <Tag tone="green">Scheduled further out</Tag>}
+            {!isCorrect && <Tag tone="red">Back in revision tomorrow</Tag>}
+          </div>
+        </div>
       )}
-    </div>
+    </Region>
   )
 }

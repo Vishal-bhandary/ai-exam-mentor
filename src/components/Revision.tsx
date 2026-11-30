@@ -4,16 +4,12 @@ import { MCQ_BY_ID } from '../data/mcqs'
 import { track } from '../lib/analytics'
 import { dueCards, isoDate, type Recall } from '../lib/srs'
 import type { LearnerState } from '../types'
-import { Badge, Card, Empty, Eyebrow } from './ui'
+import { Annotation, Empty, Region, Tag } from './ui'
 
-// ---------------------------------------------------------------------------
-// Revision.
-//
-// Shows the answer first and asks the learner to grade their own recall. That
-// is the SM-2 protocol, and it is deliberately different from the prelims
-// screen: retrieval practice with self-assessment beats re-answering a
-// question you have memorised the shape of.
-// ---------------------------------------------------------------------------
+// Shows the answer and asks the learner to grade their own recall. That is the
+// SM-2 protocol, and it is deliberately unlike the prelims screen: retrieval
+// with self-assessment beats re-answering a question whose shape you have
+// memorised.
 
 export function Revision({
   state,
@@ -27,108 +23,119 @@ export function Revision({
   const today = isoDate()
   const [queue] = useState(() => dueCards(state.srs, today).slice(0, 20))
   const [i, setI] = useState(0)
-  const [revealed, setRevealed] = useState(false)
+  const [shown, setShown] = useState(false)
   const [recalled, setRecalled] = useState(0)
 
   if (queue.length === 0) {
     return (
       <Empty
-        title="Nothing due today"
-        body="Items you answer incorrectly are scheduled back here by SM-2. Clear a prelims set and they will start appearing."
+        title="Nothing is due"
+        body="Questions you get wrong come back here on a schedule that stretches each time you remember them. Finish a prelims set and the first ones will appear tomorrow."
       />
     )
   }
 
   const card = queue[i]
   if (!card) return null
-
   const mcq = card.kind === 'mcq' ? MCQ_BY_ID[card.itemId] : undefined
   const mains = card.kind === 'mains' ? MAINS_BY_ID[card.itemId] : undefined
 
   function grade(r: Recall) {
     onReview(card!.itemId, r)
-    if (r !== 'forgot') setRecalled((n) => n + 1)
+    const next = recalled + (r !== 'forgot' ? 1 : 0)
+    setRecalled(next)
     if (i + 1 >= queue.length) {
-      const summary = { item_count: queue.length, recalled: recalled + (r !== 'forgot' ? 1 : 0) }
-      track({ name: 'revision_session_completed', props: summary })
-      onFinish(summary)
+      track({ name: 'revision_session_completed', props: { item_count: queue.length, recalled: next } })
+      onFinish({ item_count: queue.length, recalled: next })
       return
     }
     setI((n) => n + 1)
-    setRevealed(false)
+    setShown(false)
   }
 
   return (
-    <div className="stack fade-in">
-      <div className="row-between">
-        <Eyebrow>Revision · SM-2 scheduled</Eyebrow>
-        <span className="small faint num">
-          {i + 1} / {queue.length}
+    <Region
+      title="Revision"
+      note="Scheduled by SM-2. The ones you keep losing come first."
+      aside={
+        <span className="num faint" style={{ fontSize: 13 }}>
+          {i + 1}/{queue.length}
         </span>
+      }
+    >
+      <div className="tags" style={{ marginTop: 18, marginBottom: 18 }}>
+        <Tag>Seen again after {card.intervalDays} days</Tag>
+        <Tag>Ease {card.easeFactor.toFixed(2)}</Tag>
+        {card.lapses > 0 && (
+          <Tag tone="red">
+            Lost {card.lapses} time{card.lapses > 1 ? 's' : ''}
+          </Tag>
+        )}
       </div>
 
-      <Card>
-        <div className="row" style={{ gap: 8, marginBottom: 10 }}>
-          <Badge tone="muted">interval {card.intervalDays}d</Badge>
-          <Badge tone="muted">ease {card.easeFactor.toFixed(2)}</Badge>
-          {card.lapses > 0 && <Badge tone="bad">{card.lapses} lapse{card.lapses > 1 ? 's' : ''}</Badge>}
-        </div>
+      {mcq && (
+        <>
+          <p className="stem">{mcq.stem}</p>
+          {shown && (
+            <div className="written">
+              <Annotation>
+                <strong>
+                  {String.fromCharCode(65 + mcq.answer)}. {mcq.options[mcq.answer]}
+                </strong>
+              </Annotation>
+              <p className="prose-sm dim">{mcq.explanation}</p>
+            </div>
+          )}
+        </>
+      )}
 
-        {mcq && (
-          <>
-            <p className="stem">{mcq.stem}</p>
-            {revealed && (
-              <div className="fade-in" style={{ marginTop: 16 }}>
-                <div className="callout">
-                  <strong>{String.fromCharCode(65 + mcq.answer)}. {mcq.options[mcq.answer]}</strong>
-                </div>
-                <p className="small dim" style={{ marginTop: 10 }}>{mcq.explanation}</p>
+      {mains && (
+        <>
+          <p className="stem">{mains.text}</p>
+          {shown && (
+            <div className="written" style={{ marginTop: 20 }}>
+              <h3>Where the marks are</h3>
+              <div style={{ marginTop: 10 }}>
+                {mains.rubric.map((r) => (
+                  <div key={r.id} className="criterion">
+                    <div>
+                      <div className="criterion-name">{r.label}</div>
+                      <div className="criterion-desc">{r.descriptor}</div>
+                    </div>
+                    <div className="criterion-mark">
+                      {r.weight}
+                      <small>marks</small>
+                    </div>
+                  </div>
+                ))}
               </div>
-            )}
-          </>
-        )}
+            </div>
+          )}
+        </>
+      )}
 
-        {mains && (
-          <>
-            <p className="stem">{mains.text}</p>
-            {revealed && (
-              <div className="fade-in" style={{ marginTop: 16 }}>
-                <Eyebrow>The marks are here</Eyebrow>
-                <ul className="small dim" style={{ marginTop: 8, paddingLeft: 18 }}>
-                  {mains.rubric.map((r) => (
-                    <li key={r.id} style={{ marginBottom: 5 }}>
-                      <strong style={{ color: 'var(--text)' }}>{r.label} ({r.weight}):</strong> {r.descriptor}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </>
-        )}
-
-        {!revealed ? (
-          <button className="btn btn-block btn-lg" style={{ marginTop: 18 }} onClick={() => setRevealed(true)}>
-            Show answer
+      {!shown ? (
+        <button className="btn btn-lg" style={{ marginTop: 26 }} onClick={() => setShown(true)}>
+          Show the answer
+        </button>
+      ) : (
+        <div className="inline" style={{ marginTop: 26, gap: 8 }}>
+          <button className="btn grow" onClick={() => grade('forgot')} style={{ color: 'var(--red-pen)' }}>
+            Lost it
           </button>
-        ) : (
-          <div className="row" style={{ marginTop: 18, gap: 8 }}>
-            <button className="btn grow" onClick={() => grade('forgot')} style={{ borderColor: 'var(--bad)', color: 'var(--bad)' }}>
-              Forgot
-            </button>
-            <button className="btn grow" onClick={() => grade('hard')} style={{ borderColor: 'var(--warn)', color: 'var(--warn)' }}>
-              Hard
-            </button>
-            <button className="btn grow" onClick={() => grade('easy')} style={{ borderColor: 'var(--ok)', color: 'var(--ok)' }}>
-              Easy
-            </button>
-          </div>
-        )}
-      </Card>
+          <button className="btn grow" onClick={() => grade('hard')}>
+            Came back slowly
+          </button>
+          <button className="btn grow" onClick={() => grade('easy')} style={{ color: 'var(--green-pen)' }}>
+            Knew it
+          </button>
+        </div>
+      )}
 
-      <p className="xsmall faint" style={{ textAlign: 'center' }}>
-        Grading honestly is the whole mechanism. &ldquo;Easy&rdquo; on something you guessed pushes
-        it out of sight for weeks.
+      <p className="xsmall faint" style={{ marginTop: 20, maxWidth: '52ch' }}>
+        Grade yourself honestly. Marking something you guessed as &ldquo;knew it&rdquo; pushes it out
+        of sight for weeks, and the scheduler has no way to find out you were wrong.
       </p>
-    </div>
+    </Region>
   )
 }

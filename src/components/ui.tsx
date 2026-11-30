@@ -1,28 +1,50 @@
 import type { ReactNode } from 'react'
 
-export function Card({ children, tight, className = '' }: { children: ReactNode; tight?: boolean; className?: string }) {
-  return <section className={`card ${tight ? 'card-tight' : ''} ${className}`.trim()}>{children}</section>
-}
-
-export function Eyebrow({ children }: { children: ReactNode }) {
-  return <div className="eyebrow">{children}</div>
-}
-
-export function Badge({
+/**
+ * A titled region of the sheet. The rule beneath the title is the structural
+ * device that replaces a card border — it separates without boxing, which is
+ * what ruled paper does.
+ */
+export function Region({
+  title,
+  note,
+  aside,
   children,
-  tone = 'muted',
+}: {
+  title: string
+  note?: string
+  aside?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section className="region">
+      <div className="region-head">
+        <div>
+          <h2>{title}</h2>
+          {note && <p>{note}</p>}
+        </div>
+        {aside}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+export function Tag({
+  children,
+  tone,
 }: {
   children: ReactNode
-  tone?: 'ok' | 'warn' | 'bad' | 'accent' | 'muted'
+  tone?: 'red' | 'green' | 'amber' | 'blue'
 }) {
-  return <span className={`badge badge-${tone}`}>{children}</span>
+  return <span className={`tag ${tone ? `tag-${tone}` : ''}`.trim()}>{children}</span>
 }
 
-export function Meter({ value, max, tone }: { value: number; max: number; tone?: 'ok' | 'warn' | 'bad' }) {
+export function Gauge({ value, max, tone }: { value: number; max: number; tone?: 'red' | 'green' | 'amber' }) {
   const pct = max === 0 ? 0 : Math.max(0, Math.min(100, (value / max) * 100))
   return (
     <div
-      className={`meter ${tone ? `meter-${tone}` : ''}`}
+      className={`gauge ${tone ? `gauge-${tone}` : ''}`.trim()}
       role="progressbar"
       aria-valuenow={Math.round(pct)}
       aria-valuemin={0}
@@ -33,124 +55,83 @@ export function Meter({ value, max, tone }: { value: number; max: number; tone?:
   )
 }
 
-export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: string; tone?: 'ok' | 'warn' | 'bad' }) {
-  const colour = tone === 'ok' ? 'var(--ok)' : tone === 'warn' ? 'var(--warn)' : tone === 'bad' ? 'var(--bad)' : 'var(--text)'
+export function Vital({ n, label, note }: { n: ReactNode; label: string; note?: string }) {
   return (
-    <div className="card card-tight">
-      <div className="eyebrow">{label}</div>
-      <div className="num" style={{ fontSize: '1.65rem', fontWeight: 700, letterSpacing: '-0.03em', color: colour, marginTop: 4, lineHeight: 1.1 }}>
-        {value}
-      </div>
-      {sub && <div className="xsmall faint" style={{ marginTop: 2 }}>{sub}</div>}
+    <div className="vital">
+      <div className="vital-n">{n}</div>
+      <div className="vital-label">{label}</div>
+      {note && <div className="vital-note">{note}</div>}
     </div>
   )
 }
 
-/** Circular score indicator used on the Mains evaluation screen. */
-export function ScoreRing({ value, max }: { value: number; max: number }) {
-  const pct = max === 0 ? 0 : value / max
-  const r = 40
-  const c = 2 * Math.PI * r
-  const tone = pct >= 0.7 ? 'var(--ok)' : pct >= 0.45 ? 'var(--warn)' : 'var(--bad)'
-  return (
-    <div className="score-ring">
-      <svg viewBox="0 0 92 92" aria-hidden="true">
-        <circle cx="46" cy="46" r={r} fill="none" stroke="var(--surface-3)" strokeWidth="7" />
-        <circle
-          cx="46"
-          cy="46"
-          r={r}
-          fill="none"
-          stroke={tone}
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - pct)}
-          style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22,1,0.36,1)' }}
-        />
-      </svg>
-      <div style={{ textAlign: 'center' }}>
-        <div className="score-ring-value num" style={{ color: tone }}>
-          {value % 1 === 0 ? value : value.toFixed(1)}
-        </div>
-        <div className="score-ring-max num">of {max}</div>
-      </div>
-    </div>
-  )
-}
-
-export function Callout({ children, tone }: { children: ReactNode; tone?: 'warn' }) {
-  return <div className={`callout ${tone === 'warn' ? 'callout-warn' : ''}`.trim()}>{children}</div>
+/** An examiner's note: set against a red rule, in the reading face. */
+export function Annotation({ children, pen = 'red' }: { children: ReactNode; pen?: 'red' | 'blue' }) {
+  return <div className={`annotation ${pen === 'blue' ? 'annotation-blue' : ''}`.trim()}>{children}</div>
 }
 
 export function Empty({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
     <div className="empty">
-      <h3 style={{ color: 'var(--text-dim)' }}>{title}</h3>
-      <p className="small" style={{ maxWidth: 420, margin: '8px auto 16px' }}>{body}</p>
-      {action}
+      <h2>{title}</h2>
+      <p>{body}</p>
+      {action && <div style={{ marginTop: 18 }}>{action}</div>}
     </div>
   )
 }
 
-/** Activity heatmap, GitHub-contribution style, for the last `weeks` weeks. */
-export function Heatmap({ dates, weeks = 14 }: { dates: string[]; weeks?: number }) {
+/** Days worked, as a sheet of marks. */
+export function Heatmap({ dates, weeks = 16 }: { dates: string[]; weeks?: number }) {
   const set = new Set(dates)
   const cells: Array<{ date: string; on: boolean }> = []
   const today = new Date()
   const start = new Date(today)
   start.setDate(start.getDate() - (weeks * 7 - 1))
-  // Align to the start of that week so rows read as weekdays.
   start.setDate(start.getDate() - start.getDay())
-  for (let d = new Date(start); d <= today; d.setDate(d.getDate() + 1)) {
+  for (const d = new Date(start); d <= today; d.setDate(d.getDate() + 1)) {
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
     cells.push({ date: iso, on: set.has(iso) })
   }
   return (
-    <div className="heatmap" role="img" aria-label={`Activity on ${dates.length} days in the last ${weeks} weeks`}>
+    <div className="heatmap" role="img" aria-label={`Worked on ${dates.length} days in the last ${weeks} weeks`}>
       {cells.map((c) => (
-        <div key={c.date} className="heat-cell" data-on={c.on} title={`${c.date}${c.on ? ' — active' : ''}`} />
+        <div key={c.date} className="heat-cell" data-on={c.on} title={c.on ? `${c.date} — worked` : c.date} />
       ))}
     </div>
   )
 }
 
-/** Minimal dependency-free bar chart. */
-export function BarChart({
-  data,
-  height = 130,
-}: {
-  data: Array<{ label: string; value: number; tone?: string }>
-  height?: number
-}) {
-  const max = Math.max(1, ...data.map((d) => d.value))
+/**
+ * Accuracy by topic, drawn as a ranked list rather than bars.
+ *
+ * A bar chart of six values is decoration; the learner's question is "which
+ * topic is worst and by how much", and an ordered list with the figure set
+ * against a hairline answers it in less space and more precisely.
+ */
+export function RankedAccuracy({ rows }: { rows: Array<{ label: string; value: number; n: number }> }) {
   return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height, padding: '4px 0' }}>
-        {data.map((d) => (
-          <div key={d.label} className="grow" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: '100%' }}>
-            <div className="xsmall num faint" style={{ textAlign: 'center', marginBottom: 4 }}>
-              {Math.round(d.value * 100)}%
+    <div className="row-list">
+      {rows.map((r) => {
+        const pct = Math.round(r.value * 100)
+        const tone = r.value >= 0.6 ? 'green' : r.value >= 0.4 ? 'amber' : 'red'
+        return (
+          <div key={r.label} style={{ padding: '13px 0', borderBottom: '1px solid var(--rule)' }}>
+            <div className="between" style={{ marginBottom: 6 }}>
+              <span style={{ fontSize: 14.5 }}>{r.label}</span>
+              <span
+                className="num"
+                style={{ fontSize: 14.5, fontWeight: 500, color: `var(--${tone}-pen)` }}
+              >
+                {pct}%
+              </span>
             </div>
-            <div
-              title={`${d.label}: ${Math.round(d.value * 100)}%`}
-              style={{
-                height: `${(d.value / max) * 100}%`,
-                minHeight: 3,
-                background: d.tone ?? 'var(--accent)',
-                borderRadius: '5px 5px 2px 2px',
-              }}
-            />
+            <Gauge value={r.value} max={1} tone={tone} />
+            <div className="xsmall faint" style={{ marginTop: 5 }}>
+              {r.n} attempted
+            </div>
           </div>
-        ))}
-      </div>
-      <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-        {data.map((d) => (
-          <div key={d.label} className="grow xsmall faint" style={{ textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {d.label}
-          </div>
-        ))}
-      </div>
+        )
+      })}
     </div>
   )
 }

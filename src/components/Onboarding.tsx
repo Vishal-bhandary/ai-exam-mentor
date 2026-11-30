@@ -1,26 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import type { OnboardingProfile, Paper } from '../types'
 import { track } from '../lib/analytics'
-import { Callout, Card, Eyebrow } from './ui'
+import { Annotation } from './ui'
 
-// ---------------------------------------------------------------------------
-// Onboarding.
-//
-// Three steps, each one question. Every step fires a completion event with the
-// time spent on it, which is what makes the per-step drop-off in the
-// `mentor-analytics` funnel computable. A single long form would be faster to
-// build and would tell us nothing about where people quit.
-// ---------------------------------------------------------------------------
+// Three steps, one question each. Every step emits a completion event carrying
+// time-on-step, which is what makes per-question drop-off computable. A single
+// long form would be quicker to build and would tell us nothing about where
+// people quit.
 
 const STEPS = ['identity', 'commitment', 'diagnosis'] as const
 type Step = (typeof STEPS)[number]
 
 const PAPERS: Array<{ id: Paper; label: string; hint: string }> = [
-  { id: 'GS1', label: 'GS I', hint: 'History, Geography, Society' },
-  { id: 'GS2', label: 'GS II', hint: 'Polity, Governance, IR' },
-  { id: 'GS3', label: 'GS III', hint: 'Economy, Environment, S&T' },
-  { id: 'GS4', label: 'GS IV', hint: 'Ethics' },
-  { id: 'CSAT', label: 'CSAT', hint: 'Aptitude' },
+  { id: 'GS1', label: 'General Studies I', hint: 'History, geography, society' },
+  { id: 'GS2', label: 'General Studies II', hint: 'Polity, governance, international relations' },
+  { id: 'GS3', label: 'General Studies III', hint: 'Economy, environment, science and technology' },
+  { id: 'GS4', label: 'General Studies IV', hint: 'Ethics, integrity and aptitude' },
+  { id: 'CSAT', label: 'CSAT', hint: 'Comprehension and aptitude' },
+]
+
+const BUDGETS = [
+  { v: 30 as const, label: 'Half an hour', detail: 'Five prelims questions and your revision. No answer writing.' },
+  { v: 60 as const, label: 'An hour', detail: 'Ten prelims questions, one written answer, revision.' },
+  { v: 120 as const, label: 'Two hours', detail: 'Fifteen prelims questions, one written answer, a longer revision block.' },
 ]
 
 export function Onboarding({ onDone }: { onDone: (p: OnboardingProfile) => void }) {
@@ -38,11 +40,8 @@ export function Onboarding({ onDone }: { onDone: (p: OnboardingProfile) => void 
       started.current = true
       track({ name: 'onboarding_started', props: {} })
     }
-    // Fire the abandonment event if the tab closes mid-flow. This is what
-    // separates "drop-off" from "still thinking about it" in the funnel.
-    const onLeave = () => {
+    const onLeave = () =>
       track({ name: 'onboarding_abandoned', props: { last_step: step, step_index: STEPS.indexOf(step) } })
-    }
     window.addEventListener('beforeunload', onLeave)
     return () => window.removeEventListener('beforeunload', onLeave)
   }, [step])
@@ -55,163 +54,152 @@ export function Onboarding({ onDone }: { onDone: (p: OnboardingProfile) => void 
       props: { step, step_index: index, ms_on_step: Date.now() - stepStart.current },
     })
     stepStart.current = Date.now()
-    if (to === 'done') {
-      onDone({ name: name.trim() || 'Aspirant', attemptYear, dailyMinutes, stage, weakPapers })
-    } else {
-      setStep(to)
-    }
+    if (to === 'done') onDone({ name: name.trim() || 'Aspirant', attemptYear, dailyMinutes, stage, weakPapers })
+    else setStep(to)
   }
 
   return (
-    <div style={{ maxWidth: 560, margin: '4vh auto 0' }} className="fade-in">
-      <div className="row" style={{ gap: 6, marginBottom: 20 }}>
+    <div style={{ maxWidth: 560, margin: '7vh auto 0', padding: '0 24px' }}>
+      <div className="progress-ticks" aria-hidden="true">
         {STEPS.map((s, i) => (
-          <div
-            key={s}
-            className="grow meter"
-            style={{ opacity: i <= index ? 1 : 0.4 }}
-            aria-hidden="true"
-          >
-            <span style={{ width: i <= index ? '100%' : '0%' }} />
-          </div>
+          <span key={s} data-on={i <= index} />
         ))}
       </div>
 
       {step === 'identity' && (
-        <Card>
-          <Eyebrow>Step 1 of 3</Eyebrow>
-          <h1 style={{ marginTop: 6 }}>Let&rsquo;s set up your prep.</h1>
-          <p className="dim small" style={{ marginTop: 8 }}>
-            Three questions. Everything stays on this device — nothing is sent to a server.
+        <div className="written">
+          <h1>Let&rsquo;s set up your sheet.</h1>
+          <p className="dim" style={{ marginTop: 8, marginBottom: 30 }}>
+            Three questions. Everything stays in this browser — nothing is sent anywhere.
           </p>
-          <div className="stack" style={{ marginTop: 20 }}>
-            <div className="field">
-              <label className="label" htmlFor="ob-name">What should I call you?</label>
-              <input
-                id="ob-name"
-                className="input"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your first name"
-                autoFocus
-                autoComplete="given-name"
-              />
-            </div>
-            <div className="field">
-              <label className="label" htmlFor="ob-year">Which attempt are you targeting?</label>
-              <select
-                id="ob-year"
-                className="select"
-                value={attemptYear}
-                onChange={(e) => setAttemptYear(Number(e.target.value))}
-              >
-                {[0, 1, 2, 3].map((o) => {
-                  const y = new Date().getFullYear() + o
-                  return <option key={y} value={y}>CSE {y}</option>
-                })}
-              </select>
-            </div>
-            <div className="field">
-              <span className="label">Where are you in the journey?</span>
-              <div className="chips">
-                {([
+
+          <label className="field">
+            <span className="field-label">What should I call you?</span>
+            <input
+              className="input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your first name"
+              autoFocus
+              autoComplete="given-name"
+            />
+          </label>
+
+          <label className="field">
+            <span className="field-label">Which attempt are you preparing for?</span>
+            <select className="select" value={attemptYear} onChange={(e) => setAttemptYear(Number(e.target.value))}>
+              {[0, 1, 2, 3].map((o) => {
+                const y = new Date().getFullYear() + o
+                return (
+                  <option key={y} value={y}>
+                    Civil Services {y}
+                  </option>
+                )
+              })}
+            </select>
+          </label>
+
+          <div className="field">
+            <span className="field-label">Where are you in this?</span>
+            <div className="choices">
+              {(
+                [
                   ['first-attempt', 'First attempt'],
-                  ['repeater', 'Repeating'],
-                  ['working-professional', 'Working professional'],
-                ] as const).map(([v, l]) => (
-                  <button key={v} type="button" className="chip" aria-pressed={stage === v} onClick={() => setStage(v)}>
-                    {l}
-                  </button>
-                ))}
-              </div>
+                  ['repeater', 'Preparing again'],
+                  ['working-professional', 'Alongside a job'],
+                ] as const
+              ).map(([v, l]) => (
+                <button key={v} type="button" className="choice" aria-pressed={stage === v} onClick={() => setStage(v)}>
+                  {l}
+                </button>
+              ))}
             </div>
           </div>
-          <button className="btn btn-primary btn-lg btn-block" style={{ marginTop: 22 }} onClick={() => advance('commitment')}>
+
+          <button className="btn btn-ink btn-lg btn-block" style={{ marginTop: 14 }} onClick={() => advance('commitment')}>
             Continue
           </button>
-        </Card>
+        </div>
       )}
 
       {step === 'commitment' && (
-        <Card>
-          <Eyebrow>Step 2 of 3</Eyebrow>
-          <h1 style={{ marginTop: 6 }}>How much time, honestly?</h1>
-          <p className="dim small" style={{ marginTop: 8 }}>
-            Pick the number you will hit on a bad day, not a good one. The plan is sized to this,
-            and an unfinishable plan is the fastest way to quit.
+        <div className="written">
+          <h1>How much time, honestly?</h1>
+          <p className="dim" style={{ marginTop: 8, marginBottom: 26 }}>
+            Pick the number you will hit on a bad day, not a good one. The sheet is sized to this,
+            and a sheet you cannot finish is the fastest way to stop opening it.
           </p>
-          <div className="stack" style={{ marginTop: 20 }}>
-            {([
-              [30, '30 minutes', '5 prelims questions + revision. No answer writing.'],
-              [60, '1 hour', '10 prelims questions + one Mains answer + revision.'],
-              [120, '2 hours', '15 prelims questions + one Mains answer + extended revision.'],
-            ] as const).map(([v, l, d]) => (
-              <button
-                key={v}
-                type="button"
-                className="task"
-                data-done="false"
-                aria-pressed={dailyMinutes === v}
-                onClick={() => setDailyMinutes(v)}
-                style={dailyMinutes === v ? { borderColor: 'var(--accent-line)', background: 'var(--accent-soft)' } : undefined}
-              >
-                <div className="task-icon">{v === 30 ? '◔' : v === 60 ? '◑' : '●'}</div>
-                <div className="grow">
-                  <div className="task-title">{l}</div>
-                  <div className="task-sub">{d}</div>
-                </div>
-              </button>
-            ))}
+
+          {BUDGETS.map((b) => (
+            <button
+              key={b.v}
+              type="button"
+              className="pick"
+              aria-pressed={dailyMinutes === b.v}
+              onClick={() => setDailyMinutes(b.v)}
+            >
+              <span>
+                <span className="pick-title">{b.label}</span>
+                <span className="pick-sub">{b.detail}</span>
+              </span>
+            </button>
+          ))}
+
+          <div className="inline" style={{ marginTop: 26 }}>
+            <button className="btn btn-quiet" onClick={() => setStep('identity')}>
+              Back
+            </button>
+            <button className="btn btn-ink btn-lg grow" onClick={() => advance('diagnosis')}>
+              Continue
+            </button>
           </div>
-          <div className="row" style={{ marginTop: 22, gap: 10 }}>
-            <button className="btn btn-ghost" onClick={() => setStep('identity')}>Back</button>
-            <button className="btn btn-primary btn-lg grow" onClick={() => advance('diagnosis')}>Continue</button>
-          </div>
-        </Card>
+        </div>
       )}
 
       {step === 'diagnosis' && (
-        <Card>
-          <Eyebrow>Step 3 of 3</Eyebrow>
-          <h1 style={{ marginTop: 6 }}>Which papers worry you most?</h1>
-          <p className="dim small" style={{ marginTop: 8 }}>
-            Pick any number. This only seeds the first week — after that your actual accuracy
-            decides what the plan surfaces.
+        <div className="written">
+          <h1>Which papers worry you?</h1>
+          <p className="dim" style={{ marginTop: 8, marginBottom: 26 }}>
+            Pick any number, or none. This only seeds your first week — after that your actual
+            accuracy decides what comes up.
           </p>
-          <div className="stack" style={{ marginTop: 20 }}>
-            {PAPERS.map((p) => {
-              const on = weakPapers.includes(p.id)
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="task"
-                  data-done="false"
-                  aria-pressed={on}
-                  onClick={() => setWeakPapers((w) => (on ? w.filter((x) => x !== p.id) : [...w, p.id]))}
-                  style={on ? { borderColor: 'var(--accent-line)', background: 'var(--accent-soft)' } : undefined}
-                >
-                  <div className="task-icon">{on ? '✓' : ''}</div>
-                  <div className="grow">
-                    <div className="task-title">{p.label}</div>
-                    <div className="task-sub">{p.hint}</div>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-          <Callout>
-            <strong>Why this is three screens and not one.</strong> Each step emits a
-            <code className="mono"> onboarding_step_completed </code> event with time-on-step, so the
-            drop-off is attributable to a specific question rather than to &ldquo;the form&rdquo;.
-          </Callout>
-          <div className="row" style={{ marginTop: 18, gap: 10 }}>
-            <button className="btn btn-ghost" onClick={() => setStep('commitment')}>Back</button>
-            <button className="btn btn-primary btn-lg grow" onClick={() => advance('done')}>
-              Build my plan
+
+          {PAPERS.map((p) => {
+            const on = weakPapers.includes(p.id)
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className="pick"
+                aria-pressed={on}
+                onClick={() => setWeakPapers((w) => (on ? w.filter((x) => x !== p.id) : [...w, p.id]))}
+              >
+                <span>
+                  <span className="pick-title">{p.label}</span>
+                  <span className="pick-sub">{p.hint}</span>
+                </span>
+                <span style={{ color: on ? 'var(--red-pen)' : 'var(--rule-strong)', fontSize: 15 }}>
+                  {on ? '✓' : ''}
+                </span>
+              </button>
+            )
+          })}
+
+          <Annotation pen="blue">
+            <strong>Why this is three screens and not one.</strong> Each step emits a completion
+            event carrying time-on-step, so drop-off is attributable to a specific question rather
+            than to &ldquo;the form&rdquo;.
+          </Annotation>
+
+          <div className="inline" style={{ marginTop: 20 }}>
+            <button className="btn btn-quiet" onClick={() => setStep('commitment')}>
+              Back
+            </button>
+            <button className="btn btn-ink btn-lg grow" onClick={() => advance('done')}>
+              Build my first sheet
             </button>
           </div>
-        </Card>
+        </div>
       )}
     </div>
   )

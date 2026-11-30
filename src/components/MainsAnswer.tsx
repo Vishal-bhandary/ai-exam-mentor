@@ -4,20 +4,21 @@ import { PAPER_LABEL } from '../data/syllabus'
 import { track } from '../lib/analytics'
 import { evaluate, hasLiveEngine, wordCount } from '../lib/evaluator'
 import type { MainsAttempt } from '../types'
-import { Badge, Callout, Card, Eyebrow, Meter, ScoreRing } from './ui'
+import { Annotation, Gauge, Region, Tag } from './ui'
 
 // ---------------------------------------------------------------------------
-// The Mains answer surface.
+// The answer sheet.
 //
-// This is the highest-value and highest-risk screen in the product: it is the
-// one place where the model makes a judgement a learner will act on. Three
-// deliberate choices follow from that:
+// The highest-value and highest-risk screen in the product: the one place
+// where a model makes a judgement a learner will act on. Three choices follow:
 //
-//   1. The rubric is shown BEFORE writing, not revealed after scoring. A
-//      learner who cannot see the criteria cannot learn from the score.
-//   2. The engine that produced the score is labelled on the result, always.
-//   3. The model answer is gated until after submission — reading it first
-//      turns answer-writing practice into transcription.
+//   1. The rubric is shown BEFORE writing. A learner who cannot see the
+//      criteria cannot learn from the mark.
+//   2. Marks are written in the margin, against the criterion they belong to,
+//      the way an examiner annotates — not totalled in a card header.
+//   3. The engine that produced the mark is named on every result, and the
+//      model answer stays shut until after submission, because reading it
+//      first turns answer practice into transcription.
 // ---------------------------------------------------------------------------
 
 export function MainsAnswer({
@@ -29,28 +30,28 @@ export function MainsAnswer({
 }) {
   const q = MAINS_BY_ID[questionId]
   const [text, setText] = useState('')
-  const [phase, setPhase] = useState<'writing' | 'scoring' | 'result'>('writing')
+  const [phase, setPhase] = useState<'writing' | 'marking' | 'marked'>('writing')
   const [result, setResult] = useState<MainsAttempt | null>(null)
   const [showModel, setShowModel] = useState(false)
-  const started = useRef(Date.now())
-  const fired = useRef(false)
+  const startedAt = useRef(Date.now())
+  const announced = useRef(false)
 
   useEffect(() => {
-    if (!q || fired.current) return
-    fired.current = true
-    started.current = Date.now()
+    if (!q || announced.current) return
+    announced.current = true
+    startedAt.current = Date.now()
     track({ name: 'mains_answer_started', props: { question_id: q.id, paper: q.paper, marks: q.marks } })
   }, [q])
 
-  // Abandonment is a first-class event here: a half-written answer that never
-  // reaches the evaluator is the single clearest activation failure signal in
-  // this product, and it is invisible unless you capture it explicitly.
+  // Abandonment is a first-class event. A half-written answer that never
+  // reaches the marker is the clearest activation failure in this product and
+  // it is invisible unless captured explicitly.
   useEffect(() => {
     const onLeave = () => {
       if (phase === 'writing' && text.trim().length > 0) {
         track({
           name: 'mains_answer_abandoned',
-          props: { question_id: questionId, word_count: wordCount(text), ms_spent: Date.now() - started.current },
+          props: { question_id: questionId, word_count: wordCount(text), ms_spent: Date.now() - startedAt.current },
         })
       }
     }
@@ -61,226 +62,221 @@ export function MainsAnswer({
     }
   }, [phase, text, questionId])
 
-  if (!q) return <Card><p className="dim">Question not found.</p></Card>
+  if (!q) return <p className="dim">Question not found.</p>
 
   const words = wordCount(text)
   const ratio = words / q.wordLimit
-  const wordTone = ratio > 1.2 || (ratio < 0.6 && words > 0) ? 'bad' : ratio > 1.05 || ratio < 0.8 ? 'warn' : 'ok'
+  const wordTone = ratio > 1.2 || (ratio < 0.6 && words > 0) ? 'red' : ratio > 1.05 || ratio < 0.8 ? 'amber' : 'green'
 
   async function submit() {
-    const ms = Date.now() - started.current
+    const ms = Date.now() - startedAt.current
     track({
       name: 'mains_answer_submitted',
       props: {
-        question_id: q!.id,
-        paper: q!.paper,
-        word_count: words,
-        ms_spent: ms,
-        within_word_limit: words <= q!.wordLimit * 1.1,
+        question_id: q!.id, paper: q!.paper, word_count: words,
+        ms_spent: ms, within_word_limit: words <= q!.wordLimit * 1.1,
       },
     })
-    setPhase('scoring')
+    setPhase('marking')
     const t0 = performance.now()
     const scored = await evaluate(text, q!)
     const attempt: MainsAttempt = { ...scored, questionId: q!.id, at: new Date().toISOString() }
     track({
       name: 'mains_evaluation_received',
       props: {
-        question_id: q!.id,
-        paper: q!.paper,
-        total_awarded: attempt.totalAwarded,
-        total_max: attempt.totalMax,
+        question_id: q!.id, paper: q!.paper,
+        total_awarded: attempt.totalAwarded, total_max: attempt.totalMax,
         percentage: Math.round((attempt.totalAwarded / attempt.totalMax) * 100),
-        engine: attempt.engine,
-        latency_ms: Math.round(performance.now() - t0),
+        engine: attempt.engine, latency_ms: Math.round(performance.now() - t0),
       },
     })
     setResult(attempt)
-    setPhase('result')
+    setPhase('marked')
     onComplete(attempt)
   }
 
   return (
-    <div className="stack fade-in">
-      <Card>
-        <div className="row-between wrap" style={{ marginBottom: 10 }}>
-          <div className="row" style={{ gap: 8 }}>
-            <Badge tone="accent">{PAPER_LABEL[q.paper] ?? q.paper}</Badge>
-            <Badge tone="muted">{q.marks} marks</Badge>
-            <Badge tone="muted">{q.wordLimit} words</Badge>
-            <Badge tone="warn">{q.directive}</Badge>
-          </div>
+    <>
+      <div className="page-head">
+        <div className="tags" style={{ marginBottom: 14 }}>
+          <Tag>{PAPER_LABEL[q.paper] ?? q.paper}</Tag>
+          <Tag>{q.marks} marks</Tag>
+          <Tag>{q.wordLimit} words</Tag>
+          <Tag tone="amber">{q.directive}</Tag>
         </div>
-        <p className="stem">{q.text}</p>
-      </Card>
-
-      <Card>
-        <Eyebrow>The rubric you will be marked against</Eyebrow>
-        <p className="xsmall faint" style={{ marginTop: 4, marginBottom: 12 }}>
-          Shown before you write, not after. A marking scheme you cannot see is not feedback.
+        <p className="stem" style={{ color: 'var(--ink)' }}>
+          {q.text}
         </p>
+      </div>
+
+      <Region
+        title="Where the marks are"
+        note="Shown before you write. A marking scheme you cannot see is not feedback."
+      >
         {q.rubric.map((c) => (
           <div key={c.id} className="criterion">
-            <div className="row-between">
-              <strong style={{ fontSize: 13.5 }}>{c.label}</strong>
-              <span className="xsmall faint num">{c.weight} marks</span>
+            <div>
+              <div className="criterion-name">{c.label}</div>
+              <div className="criterion-desc">{c.descriptor}</div>
             </div>
-            <p className="small dim" style={{ marginTop: 3 }}>{c.descriptor}</p>
+            <div className="criterion-mark" style={{ color: 'var(--ink-faint)' }}>
+              {c.weight}
+              <small>marks</small>
+            </div>
           </div>
         ))}
-      </Card>
+      </Region>
 
       {phase === 'writing' && (
-        <Card>
-          <div className="row-between" style={{ marginBottom: 8 }}>
-            <span className="label">Your answer</span>
-            <span className={`xsmall num ${wordTone === 'ok' ? 'faint' : ''}`} style={{ color: wordTone === 'bad' ? 'var(--bad)' : wordTone === 'warn' ? 'var(--warn)' : undefined }}>
-              {words} / {q.wordLimit} words
+        <Region
+          title="Your answer"
+          aside={
+            <span className="num" style={{ fontSize: 13, color: wordTone === 'green' ? 'var(--ink-faint)' : `var(--${wordTone}-pen)` }}>
+              {words} of {q.wordLimit} words
             </span>
+          }
+        >
+          <div style={{ margin: '14px 0 12px' }}>
+            <Gauge value={Math.min(words, q.wordLimit * 1.3)} max={q.wordLimit * 1.3} tone={wordTone} />
           </div>
-          <Meter value={Math.min(words, q.wordLimit * 1.3)} max={q.wordLimit * 1.3} tone={wordTone} />
           <textarea
-            className="textarea textarea-answer"
-            style={{ marginTop: 10 }}
+            className="answer-sheet"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={`Write as you would in the exam hall. Separate paragraphs with a blank line.\n\nThe directive is "${q.directive}" — a one-sided description will not score the top band.`}
             aria-label="Your answer"
+            placeholder={`Write as you would in the hall. Leave a blank line between paragraphs.\n\nThe directive is "${q.directive}", so a one-sided description will not reach the top band.`}
           />
           <button
-            className="btn btn-primary btn-lg btn-block"
-            style={{ marginTop: 14 }}
+            className="btn btn-ink btn-lg btn-block"
+            style={{ marginTop: 18 }}
             disabled={words < 25}
             onClick={() => void submit()}
           >
-            {words < 25 ? `Write at least 25 words (${words} so far)` : 'Submit for evaluation'}
+            {words < 25 ? `${25 - words} more words before this can be marked` : 'Submit for marking'}
           </button>
-        </Card>
+        </Region>
       )}
 
-      {phase === 'scoring' && (
-        <Card>
-          <div className="row" style={{ justifyContent: 'center', padding: '28px 0', gap: 10 }}>
-            <span className="spin" />
-            <span className="dim small">Evaluating against the rubric…</span>
-          </div>
-        </Card>
+      {phase === 'marking' && (
+        <div className="region">
+          <div className="loading">Marking against the rubric</div>
+        </div>
       )}
 
-      {phase === 'result' && result && (
+      {phase === 'marked' && result && (
         <>
-          <Card className="fade-in">
-            <div className="row wrap" style={{ gap: 20, alignItems: 'flex-start' }}>
-              <ScoreRing value={result.totalAwarded} max={result.totalMax} />
-              <div className="grow">
-                <h2>
-                  {Math.round((result.totalAwarded / result.totalMax) * 100)}% of the rubric
-                </h2>
-                <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
-                  <Badge tone={result.engine === 'claude-live' ? 'accent' : 'muted'}>
-                    {result.engine === 'claude-live' ? 'Claude Opus 5.5' : 'offline rubric scorer'}
-                  </Badge>
-                  <Badge tone={result.wordCount <= q.wordLimit * 1.1 ? 'ok' : 'warn'}>
-                    {result.wordCount} words
-                  </Badge>
-                </div>
-              </div>
+          <section className="region">
+            <div className="total-mark">
+              <span className="total-mark-n written">{result.totalAwarded}</span>
+              <span className="total-mark-of">of {result.totalMax}</span>
+              <span className="total-mark-meta">
+                {result.engine === 'claude-live' ? 'Marked by Claude Opus 5.5' : 'Marked by the offline rubric scorer'}
+                <br />
+                {result.wordCount} words against a {q.wordLimit}-word limit
+              </span>
             </div>
 
             {result.engine === 'rubric-offline' && (
-              <Callout tone="warn">
-                <strong>Read this score sceptically.</strong> The offline engine measures concept
+              <Annotation>
+                <strong>Read this mark sceptically.</strong> The offline scorer measures concept
                 coverage, structure and word discipline. It does not read your argument, so it caps
                 every content criterion at 85% and never awards the top band — the distance between
-                mentioning a concept and arguing with it is exactly what it cannot see. An answer
-                that name-drops every expected concept without connecting them will score well here
-                and badly in the exam. Quantifying that gap is what the{' '}
+                naming a concept and arguing with it is exactly what it cannot see. An answer that
+                name-drops every expected term without connecting them scores well here and badly in
+                the hall. Measuring that gap is what{' '}
                 <a href="https://github.com/Vishal-bhandary/llm-answer-eval" target="_blank" rel="noreferrer">
-                  llm-answer-eval
+                  the evaluation study
                 </a>{' '}
-                repo exists to do.
-              </Callout>
+                exists to do.
+              </Annotation>
             )}
-          </Card>
+          </section>
 
-          <Card>
-            <Eyebrow>Criterion by criterion</Eyebrow>
-            <div style={{ marginTop: 10 }}>
-              {result.criteria.map((c) => {
-                const def = q.rubric.find((r) => r.id === c.criterionId)
-                const pct = c.awarded / c.max
-                return (
-                  <div key={c.criterionId} className="criterion">
-                    <div className="row-between" style={{ marginBottom: 5 }}>
-                      <strong style={{ fontSize: 13.5 }}>{def?.label ?? c.criterionId}</strong>
-                      <span className="xsmall num" style={{ color: pct >= 0.7 ? 'var(--ok)' : pct >= 0.45 ? 'var(--warn)' : 'var(--bad)' }}>
-                        {c.awarded} / {c.max}
-                      </span>
-                    </div>
-                    <Meter value={c.awarded} max={c.max} tone={pct >= 0.7 ? 'ok' : pct >= 0.45 ? 'warn' : 'bad'} />
-                    <p className="small dim" style={{ marginTop: 7 }}>{c.note}</p>
+          <Region title="Criterion by criterion">
+            {result.criteria.map((c, idx) => {
+              const def = q.rubric.find((r) => r.id === c.criterionId)
+              const frac = c.awarded / c.max
+              return (
+                <div key={c.criterionId} className="criterion written" style={{ animationDelay: `${60 + idx * 100}ms` }}>
+                  <div>
+                    <div className="criterion-name">{def?.label ?? c.criterionId}</div>
+                    <div className="criterion-note">{c.note}</div>
                   </div>
-                )
-              })}
-            </div>
-          </Card>
+                  <div
+                    className="criterion-mark"
+                    style={{ color: frac >= 0.7 ? 'var(--green-pen)' : frac >= 0.45 ? 'var(--amber-pen)' : 'var(--red-pen)' }}
+                  >
+                    {c.awarded}
+                    <small>of {c.max}</small>
+                  </div>
+                </div>
+              )
+            })}
+          </Region>
 
-          <div className="grid-2">
-            <Card>
-              <Eyebrow>What worked</Eyebrow>
+          <div className="region cols-2">
+            <div>
+              <h3>What worked</h3>
               {result.strengths.length === 0 ? (
-                <p className="small faint" style={{ marginTop: 8 }}>Nothing scored in the top band yet.</p>
-              ) : (
-                <ul className="small dim" style={{ marginTop: 8, paddingLeft: 18 }}>
-                  {result.strengths.map((s, i) => <li key={i} style={{ marginBottom: 6 }}>{s}</li>)}
-                </ul>
-              )}
-            </Card>
-            <Card>
-              <Eyebrow>Fix these first</Eyebrow>
-              {result.improvements.length === 0 ? (
-                <p className="small dim" style={{ marginTop: 8 }}>
-                  Nothing the offline engine can see. That is a statement about this engine, not a
-                  verdict on the answer — the marks it withholds by design are exactly the ones it
-                  has no way to assess. Write a second answer on the same theme and compare.
+                <p className="small dim" style={{ marginTop: 10 }}>
+                  Nothing reached the top band.
                 </p>
               ) : (
-                <ul className="small dim" style={{ marginTop: 8, paddingLeft: 18 }}>
-                  {result.improvements.map((s, i) => <li key={i} style={{ marginBottom: 6 }}>{s}</li>)}
+                <ul className="prose-sm dim" style={{ marginTop: 10, paddingLeft: 18 }}>
+                  {result.strengths.map((s, i) => (
+                    <li key={i} style={{ marginBottom: 7 }}>{s}</li>
+                  ))}
                 </ul>
               )}
-            </Card>
+            </div>
+            <div>
+              <h3>Fix these first</h3>
+              {result.improvements.length === 0 ? (
+                <p className="small dim" style={{ marginTop: 10 }}>
+                  Nothing this scorer can see — which is a statement about the scorer, not a verdict
+                  on the answer. The marks it withholds by design are the ones it has no way to
+                  assess.
+                </p>
+              ) : (
+                <ul className="prose-sm dim" style={{ marginTop: 10, paddingLeft: 18 }}>
+                  {result.improvements.map((s, i) => (
+                    <li key={i} style={{ marginBottom: 7 }}>{s}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
 
-          <Card>
+          <section className="region">
             {!showModel ? (
               <button
-                className="btn btn-block"
+                className="btn"
                 onClick={() => {
                   setShowModel(true)
                   track({ name: 'model_answer_viewed', props: { question_id: q.id, after_submission: true } })
                 }}
               >
-                Show a model answer
+                Read a model answer
               </button>
             ) : (
-              <div className="fade-in">
-                <Eyebrow>Model answer</Eyebrow>
-                <div style={{ marginTop: 10, fontFamily: 'var(--serif)', fontSize: 15.5, lineHeight: 1.75, whiteSpace: 'pre-line' }}>
+              <div className="written">
+                <h3>A model answer</h3>
+                <div className="prose" style={{ marginTop: 14, whiteSpace: 'pre-line' }}>
                   {q.modelAnswer}
                 </div>
               </div>
             )}
-          </Card>
+          </section>
 
           {!hasLiveEngine() && (
-            <p className="xsmall faint" style={{ textAlign: 'center' }}>
-              Set <code className="mono">VITE_AI_ENDPOINT</code> to route evaluation through the
-              Cloudflare Worker in <code className="mono">/server</code> and score with Claude instead.
+            <p className="xsmall faint region" style={{ maxWidth: '56ch' }}>
+              Set <code className="mono">VITE_AI_ENDPOINT</code> to route marking through the
+              Cloudflare Worker in <code className="mono">/server</code> and have Claude mark it
+              instead.
             </p>
           )}
         </>
       )}
-    </div>
+    </>
   )
 }
