@@ -278,14 +278,21 @@ function compare(a: Topic, b: Topic): MentorReply {
   }
 }
 
-function ungrounded(subject: string): MentorReply {
+/**
+ * `subject` is a noun phrase, never the learner's raw sentence. Echoing the
+ * question back produces "I do not have verified material on What is the
+ * capital of Brazil?, so..." — grammatically broken and faintly sarcastic,
+ * which is the last tone a refusal should carry.
+ */
+function ungrounded(subject?: string): MentorReply {
   const examples = TOPICS.slice(0, 6).map((t) => t.name)
+  const what = subject ? `on ${subject}` : 'on that'
   return {
     intent: 'unknown',
     blocks: [
       {
         kind: 'text',
-        text: `I do not have verified material on ${subject}, so I am not going to improvise an answer — on constitutional articles, dates and figures a confident guess is worse than an admitted gap.`,
+        text: `I do not have verified material ${what}, so I am not going to improvise an answer. On constitutional articles, dates and figures a confident guess is worse than an admitted gap.`,
       },
       { kind: 'list', title: 'What I do hold, across 20 topics', items: examples },
     ],
@@ -317,7 +324,7 @@ export function respond(text: string, ctx: MentorContext, levelOverride?: Level)
     }
 
     case 'socratic': {
-      if (!topic || !entry) return ungrounded('that')
+      if (!topic || !entry) return ungrounded()
       const opener = entry.socratic[0] ?? 'What do you already think the answer is?'
       return {
         intent: 'socratic', topicId: topic.id, grounded: true,
@@ -339,7 +346,7 @@ export function respond(text: string, ctx: MentorContext, levelOverride?: Level)
           .filter(([, v]) => v.n >= 2)
           .sort((a, b) => a[1].acc - b[1].acc)[0]
         const pick = weakest ? TOPIC_BY_ID[weakest[0]] : TOPICS[0]
-        if (!pick) return ungrounded('that')
+        if (!pick) return ungrounded()
         const qb = practiceBlock(pick.id, 5)
         return {
           intent: 'test', topicId: pick.id, grounded: true,
@@ -396,7 +403,7 @@ export function respond(text: string, ctx: MentorContext, levelOverride?: Level)
     }
 
     case 'notes': {
-      if (!topic || !entry) return ungrounded('that')
+      if (!topic || !entry) return ungrounded()
       return {
         intent: 'notes', topicId: topic.id, grounded: true,
         blocks: [
@@ -453,7 +460,7 @@ export function respond(text: string, ctx: MentorContext, levelOverride?: Level)
 
     case 'explain':
     default: {
-      if (!topic || !entry) return ungrounded(text.trim().slice(0, 60))
+      if (!topic || !entry) return ungrounded()
       return explain(topic, entry, level, ctx)
     }
   }
