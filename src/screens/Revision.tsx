@@ -30,8 +30,8 @@ export function Revision({ state, dispatch, nav }: ScreenProps) {
           adapts per item rather than running everyone on the same schedule, which is the whole
           point of scheduling rather than simply listing.
         </Annotation>
-        <div className="inline" style={{ marginTop: 18, gap: 10 }}>
-          <button className="btn btn-ink" onClick={() => nav.go('dashboard')}>Back to today</button>
+        <div className="row" style={{ marginTop: 18, gap: 10 }}>
+          <button className="btn btn-primary" onClick={() => nav.go('dashboard')}>Back to today</button>
           <button className="btn" onClick={() => { setQueue(dueItems(state, today).slice(0, 20)); setI(0); setShown(false); setRecalled(0); setFinished(false) }}>
             Any more?
           </button>
@@ -50,7 +50,7 @@ export function Revision({ state, dispatch, nav }: ScreenProps) {
         <Empty
           title="The queue is empty"
           body="Questions you get wrong come back on a schedule that stretches each time you remember them. Attempt a set and the first items will appear tomorrow."
-          action={<button className="btn btn-ink" onClick={() => nav.go('practice')}>Start a practice set</button>}
+          action={<button className="btn btn-primary" onClick={() => nav.go('practice')}>Start a practice set</button>}
         />
         {all.length > 0 && <Buckets all={all} overdue={overdue} mastered={mastered} troublesome={troublesome} />}
       </>
@@ -91,11 +91,11 @@ export function Revision({ state, dispatch, nav }: ScreenProps) {
         <>
           <p className="stem">{question.stem}</p>
           {shown && (
-            <div className="written">
+            <div className="">
               <Annotation>
                 <strong>{String.fromCharCode(65 + question.answer)}. {question.options[question.answer]}</strong>
               </Annotation>
-              <p className="prose-sm dim">{question.explanation}</p>
+              <p className="muted">{question.explanation}</p>
             </div>
           )}
         </>
@@ -104,14 +104,14 @@ export function Revision({ state, dispatch, nav }: ScreenProps) {
       {topic && entry && (
         <>
           <h2>{topic.name}</h2>
-          <p className="prose-sm dim" style={{ marginTop: 10 }}>
+          <p className="muted" style={{ marginTop: 10 }}>
             Recall what an examiner looks for here before you look.
             {acc[topic.id] ? ` You are at ${Math.round(acc[topic.id]!.acc * 100)}% on this topic.` : ''}
           </p>
           {shown && (
-            <div className="written mentor-groups">
+            <div className="insets">
               {entry.groups.map((g) => (
-                <div className="mentor-group" key={g.heading}>
+                <div className="inset" key={g.heading}>
                   <h4>{g.heading}</h4>
                   <ul>{g.items.map((it) => <li key={it}>{it}</li>)}</ul>
                 </div>
@@ -124,14 +124,14 @@ export function Revision({ state, dispatch, nav }: ScreenProps) {
       {!shown ? (
         <button className="btn btn-lg" style={{ marginTop: 26 }} onClick={() => setShown(true)}>Show it</button>
       ) : (
-        <div className="inline" style={{ marginTop: 26, gap: 8 }}>
-          <button className="btn grow" style={{ color: 'var(--red-pen)' }} onClick={() => grade('forgot')}>Lost it</button>
+        <div className="row" style={{ marginTop: 26, gap: 8 }}>
+          <button className="btn grow" style={{ color: 'var(--rose)' }} onClick={() => grade('forgot')}>Lost it</button>
           <button className="btn grow" onClick={() => grade('hard')}>Came back slowly</button>
-          <button className="btn grow" style={{ color: 'var(--green-pen)' }} onClick={() => grade('easy')}>Knew it</button>
+          <button className="btn grow" style={{ color: 'var(--green)' }} onClick={() => grade('easy')}>Knew it</button>
         </div>
       )}
 
-      <p className="xsmall faint" style={{ marginTop: 20, maxWidth: '54ch' }}>
+      <p className="xs faint" style={{ marginTop: 20, maxWidth: '54ch' }}>
         Grade honestly. Marking something you guessed as &ldquo;knew it&rdquo; pushes it out of
         sight for weeks, and the scheduler has no way to find out you were wrong.
       </p>
@@ -148,11 +148,11 @@ function Buckets({ all, overdue, mastered, troublesome }: {
   const thisWeek = all.filter((c) => c.dueOn > today && c.dueOn <= isoDate(week))
   return (
     <Region title="The whole queue">
-      <div className="vitals" style={{ marginTop: 10 }}>
-        <div className="vital"><div className="vital-n">{overdue.length}</div><div className="vital-label">Overdue</div></div>
-        <div className="vital"><div className="vital-n">{thisWeek.length}</div><div className="vital-label">Due this week</div></div>
-        <div className="vital"><div className="vital-n">{mastered.length}</div><div className="vital-label">Settled</div></div>
-        <div className="vital"><div className="vital-n">{troublesome.length}</div><div className="vital-label">Keep losing</div></div>
+      <div className="grid-4" style={{ marginTop: 10 }}>
+        <div className="stat-row"><div className="stat-n">{overdue.length}</div><div className="stat-l">Overdue</div></div>
+        <div className="stat-row"><div className="stat-n">{thisWeek.length}</div><div className="stat-l">Due this week</div></div>
+        <div className="stat-row"><div className="stat-n">{mastered.length}</div><div className="stat-l">Settled</div></div>
+        <div className="stat-row"><div className="stat-n">{troublesome.length}</div><div className="stat-l">Keep losing</div></div>
       </div>
     </Region>
   )

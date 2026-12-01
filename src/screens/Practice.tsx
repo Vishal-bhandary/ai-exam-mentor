@@ -78,10 +78,10 @@ export function Practice({ state, dispatch, nav }: ScreenProps) {
       </div>
 
       <Region title="Pick a topic" note={topic ? undefined : 'Or leave it open and I will weight the set toward what you are weakest at.'}>
-        <div className="choices" style={{ marginTop: 14 }}>
-          <button className="choice" aria-pressed={topic === null} onClick={() => setTopic(null)}>Any topic</button>
+        <div className="chips" style={{ marginTop: 14 }}>
+          <button className="chip" aria-pressed={topic === null} onClick={() => setTopic(null)}>Any topic</button>
           {TOPICS.map((t) => (
-            <button key={t.id} className="choice" aria-pressed={topic === t.id} onClick={() => setTopic(t.id)}>
+            <button key={t.id} className="chip" aria-pressed={topic === t.id} onClick={() => setTopic(t.id)}>
               {t.name}
             </button>
           ))}
@@ -89,15 +89,15 @@ export function Practice({ state, dispatch, nav }: ScreenProps) {
       </Region>
 
       <Region title="How many, and how">
-        <div className="mode-grid">
+        <div className="grid-3">
           {MODES.map((m) => {
             const available = m.weakOnly ? wrongIds.length : topic ? questionsForTopic(topic).length : QUESTIONS.length
             const n = Math.min(m.count, available)
             return (
-              <button key={m.id} className="pick" disabled={available === 0} onClick={() => start(m)}>
-                <span>
-                  <span className="pick-title">{m.label}</span>
-                  <span className="pick-sub">
+              <button key={m.id} className="item" disabled={available === 0} onClick={() => start(m)}>
+                <span className="grow">
+                  <span className="item-t">{m.label}</span>
+                  <span className="item-s">
                     {m.weakOnly && wrongIds.length === 0 ? 'Nothing wrong on record yet' : `${m.note} · ${n} available`}
                   </span>
                 </span>
@@ -132,7 +132,7 @@ function Runner({
     return () => window.clearInterval(t)
   }, [timed, i])
 
-  if (!q) return <p className="dim">No questions in this set.</p>
+  if (!q) return <p className="muted">No questions in this set.</p>
   const answered = chosen !== null
   const isCorrect = chosen === q.answer
   const topic = TOPIC_BY_ID[q.topicId]
@@ -171,7 +171,7 @@ function Runner({
       title={topic?.name ?? 'Practice'}
       note={`${q.difficulty} · authored for this product, not a verified past paper`}
       aside={
-        <span className="inline" style={{ gap: 14 }}>
+        <span className="row" style={{ gap: 14 }}>
           {timed && <span className="timer" data-low={remaining <= 15}>{remaining}s</span>}
           <span className="num faint" style={{ fontSize: 13 }}>{i + 1}/{questions.length}</span>
         </span>
@@ -183,50 +183,50 @@ function Runner({
 
       <p className="stem">{q.stem}</p>
 
-      <div className="options">
+      <div className="opts">
         {q.options.map((opt, idx) => (
           <button
-            key={idx} className="option" disabled={answered}
+            key={idx} className="opt" disabled={answered}
             data-state={!answered ? undefined : idx === q.answer ? 'correct' : idx === chosen ? 'wrong' : 'muted'}
             onClick={() => choose(idx)}
           >
-            <span className="option-letter">{LETTERS[idx]}</span>
-            <span className="option-text">{opt}</span>
+            <span className="opt-k">{LETTERS[idx]}</span>
+            <span className="opt-txt">{opt}</span>
           </button>
         ))}
       </div>
 
       {answered && (
-        <div className="written" style={{ marginTop: 28 }}>
-          <div className="between">
-            <h3 style={{ color: isCorrect ? 'var(--green-pen)' : 'var(--red-pen)' }}>
+        <div className="" style={{ marginTop: 28 }}>
+          <div className="row-b">
+            <h3 style={{ color: isCorrect ? 'var(--green)' : 'var(--rose)' }}>
               {isCorrect ? 'Right' : `You picked ${LETTERS[chosen!]}. The answer is ${LETTERS[q.answer]}.`}
             </h3>
-            <span className="xsmall faint num">{((Date.now() - shownAt.current) / 1000).toFixed(0)}s</span>
+            <span className="xs faint num">{((Date.now() - shownAt.current) / 1000).toFixed(0)}s</span>
           </div>
 
-          <p className="prose-sm dim" style={{ marginTop: 10 }}>{q.explanation}</p>
+          <p className="muted" style={{ marginTop: 10 }}>{q.explanation}</p>
 
           {!isCorrect && q.distractors[chosen!] && (
             <Annotation><strong>Why {LETTERS[chosen!]} pulled you in.</strong> {q.distractors[chosen!]}</Annotation>
           )}
 
           {!openAll ? (
-            <button className="btn btn-quiet btn-sm" style={{ marginTop: 10 }} onClick={() => setOpenAll(true)}>
+            <button className="btn btn-ghost btn-sm" style={{ marginTop: 10 }} onClick={() => setOpenAll(true)}>
               Why the others are wrong
             </button>
           ) : (
-            <div className="stack-s written" style={{ marginTop: 14 }}>
+            <div className="stack" style={{ marginTop: 14 }}>
               {q.distractors.map((d, idx) => d && idx !== chosen ? (
-                <p key={idx} className="prose-sm dim" style={{ margin: 0 }}>
+                <p key={idx} className="muted" style={{ margin: 0 }}>
                   <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{LETTERS[idx]}.</strong> {d}
                 </p>
               ) : null)}
             </div>
           )}
 
-          <div className="inline" style={{ marginTop: 26, gap: 10, flexWrap: 'wrap' }}>
-            <button className="btn btn-ink btn-lg" onClick={next}>
+          <div className="row" style={{ marginTop: 26, gap: 10, flexWrap: 'wrap' }}>
+            <button className="btn btn-primary btn-lg" onClick={next}>
               {i + 1 >= questions.length ? 'Finish the set' : 'Next question'}
             </button>
             {isCorrect ? <Tag tone="green">Scheduled further out</Tag> : <Tag tone="red">Back in revision tomorrow</Tag>}

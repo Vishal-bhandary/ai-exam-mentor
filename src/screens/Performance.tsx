@@ -13,7 +13,7 @@ export function Performance({ state, nav }: ScreenProps) {
       <Empty
         title="Nothing measured yet"
         body="Every figure on this screen is computed from attempts you have made. There are none on record, and inventing some to fill the page would make the screen worse than empty."
-        action={<button className="btn btn-ink" onClick={() => nav.go('practice')}>Attempt a set</button>}
+        action={<button className="btn btn-primary" onClick={() => nav.go('practice')}>Attempt a set</button>}
       />
     )
   }
@@ -46,8 +46,8 @@ export function Performance({ state, nav }: ScreenProps) {
         <p>Everything here is computed from what you have actually attempted. Nothing is projected or assumed.</p>
       </div>
 
-      <section className="region">
-        <div className="vitals">
+      <section className="sec">
+        <div className="grid-4">
           <Vital n={v.attempted} label="Questions attempted" />
           <Vital n={`${Math.round(v.accuracy * 100)}%`} label="Overall accuracy" />
           <Vital n={v.mainsSubmitted} label="Answers marked" note={v.mainsSubmitted ? `${Math.round(v.mainsAverage * 100)}% of rubric` : undefined} />
@@ -57,12 +57,12 @@ export function Performance({ state, nav }: ScreenProps) {
 
       {trend.length >= 2 && (
         <Region title="Accuracy as you have gone on" note="In blocks of attempts. A daily series would be mostly gaps at this volume.">
-          <div className="row-list" style={{ marginTop: 10 }}>
+          <div className="list" style={{ marginTop: 10 }}>
             {trend.map((t) => (
-              <div key={t.label} style={{ padding: '11px 0', borderBottom: '1px solid var(--rule)' }}>
-                <div className="between" style={{ marginBottom: 6 }}>
-                  <span className="small faint num">Attempts {t.label}</span>
-                  <span className="small num" style={{ fontWeight: 500, color: t.acc >= 0.6 ? 'var(--green-pen)' : t.acc >= 0.4 ? 'var(--amber-pen)' : 'var(--red-pen)' }}>
+              <div key={t.label} style={{ padding: '11px 0', borderBottom: '1px solid var(--line)' }}>
+                <div className="row-b" style={{ marginBottom: 6 }}>
+                  <span className="sm faint num">Attempts {t.label}</span>
+                  <span className="sm num" style={{ fontWeight: 500, color: t.acc >= 0.6 ? 'var(--green)' : t.acc >= 0.4 ? 'var(--amber)' : 'var(--rose)' }}>
                     {Math.round(t.acc * 100)}%
                   </span>
                 </div>
@@ -80,20 +80,20 @@ export function Performance({ state, nav }: ScreenProps) {
 
       {subjects.length > 0 && (
         <Region title="By subject">
-          <div className="row-list" style={{ marginTop: 8 }}>
+          <div className="list" style={{ marginTop: 8 }}>
             {subjects.map((s) => {
               const name = SUBJECTS.find((x) => x.id === s.subject)?.name ?? s.subject
               const status = s.n < 4 ? 'Too few attempts to judge' : s.acc >= 0.7 ? 'Strong' : s.acc >= 0.5 ? 'Moderate' : 'Needs attention'
               return (
-                <div key={s.subject} style={{ padding: '13px 0', borderBottom: '1px solid var(--rule)' }}>
-                  <div className="between" style={{ marginBottom: 6 }}>
+                <div key={s.subject} style={{ padding: '13px 0', borderBottom: '1px solid var(--line)' }}>
+                  <div className="row-b" style={{ marginBottom: 6 }}>
                     <span style={{ fontSize: 14.5 }}>{name}</span>
-                    <span className="small num" style={{ color: s.n < 4 ? 'var(--ink-faint)' : s.acc >= 0.6 ? 'var(--green-pen)' : 'var(--red-pen)' }}>
+                    <span className="sm num" style={{ color: s.n < 4 ? 'var(--ink-4)' : s.acc >= 0.6 ? 'var(--green)' : 'var(--rose)' }}>
                       {Math.round(s.acc * 100)}%
                     </span>
                   </div>
                   <Gauge value={s.acc} max={1} tone={s.n < 4 ? undefined : s.acc >= 0.6 ? 'green' : s.acc >= 0.4 ? 'amber' : 'red'} />
-                  <div className="xsmall faint" style={{ marginTop: 5 }}>{s.n} attempted. {status}.</div>
+                  <div className="xs faint" style={{ marginTop: 5 }}>{s.n} attempted. {status}.</div>
                 </div>
               )
             })}
@@ -120,15 +120,15 @@ export function Performance({ state, nav }: ScreenProps) {
               const frac = a.totalAwarded / a.totalMax
               const tone = frac >= 0.7 ? 'green' : frac >= 0.45 ? 'amber' : 'red'
               return (
-                <div key={`${a.questionId}-${i}`} style={{ padding: '14px 0', borderBottom: '1px solid var(--rule)' }}>
-                  <div className="between" style={{ marginBottom: 7 }}>
-                    <span className="small">{a.questionId}</span>
+                <div key={`${a.questionId}-${i}`} style={{ padding: '14px 0', borderBottom: '1px solid var(--line)' }}>
+                  <div className="row-b" style={{ marginBottom: 7 }}>
+                    <span className="sm">{a.questionId}</span>
                     <span className="num" style={{ fontSize: 14, fontWeight: 500, color: `var(--${tone}-pen)` }}>
                       {a.totalAwarded} of {a.totalMax}
                     </span>
                   </div>
                   <Gauge value={a.totalAwarded} max={a.totalMax} tone={tone} />
-                  <div className="xsmall faint" style={{ marginTop: 5 }}>
+                  <div className="xs faint" style={{ marginTop: 5 }}>
                     {new Date(a.at).toLocaleDateString()}, {a.wordCount} words, marked by {a.engine === 'claude-live' ? 'Claude' : 'the offline scorer'}
                   </div>
                 </div>

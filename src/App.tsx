@@ -1,5 +1,9 @@
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
 import { EventInspector } from './components/EventInspector'
+import {
+  IconBell, IconBook, IconBookmark, IconCalendar, IconChart, IconClock, IconCog, IconHelp,
+  IconHome, IconRefresh, IconSearch, IconSpark, IconTarget, IconUser,
+} from './components/icons'
 import { Dashboard } from './screens/Dashboard'
 import { Learn } from './screens/Learn'
 import { Library } from './screens/Library'
@@ -29,20 +33,38 @@ export interface Nav {
   arg?: string
 }
 
-const DESTINATIONS: Array<{ id: Route; label: string; glyph: string; group: 'study' | 'review' | 'you' }> = [
-  { id: 'dashboard', label: 'Dashboard', glyph: '◉', group: 'study' },
-  { id: 'mentor', label: 'AI Mentor', glyph: '¶', group: 'study' },
-  { id: 'plan', label: 'My Study Plan', glyph: '☰', group: 'study' },
-  { id: 'learn', label: 'Learn', glyph: '§', group: 'study' },
-  { id: 'practice', label: 'Practice', glyph: '?', group: 'study' },
-  { id: 'mock', label: 'Mock Tests', glyph: '⏱', group: 'review' },
-  { id: 'revision', label: 'Revision', glyph: '↻', group: 'review' },
-  { id: 'performance', label: 'Performance', glyph: '◢', group: 'review' },
-  { id: 'library', label: 'My Library', glyph: '❏', group: 'you' },
-  { id: 'profile', label: 'Profile & Settings', glyph: '◌', group: 'you' },
+interface Destination {
+  id: Route
+  label: string
+  short: string
+  icon: ReactNode
+  group: 'study' | 'review' | 'you'
+}
+
+const DESTINATIONS: Destination[] = [
+  { id: 'dashboard',   label: 'Dashboard',          short: 'Home',     icon: <IconHome />,     group: 'study' },
+  { id: 'mentor',      label: 'AI Mentor',          short: 'Mentor',   icon: <IconSpark />,    group: 'study' },
+  { id: 'plan',        label: 'My Study Plan',      short: 'Plan',     icon: <IconCalendar />, group: 'study' },
+  { id: 'learn',       label: 'Learn',              short: 'Learn',    icon: <IconBook />,     group: 'study' },
+  { id: 'practice',    label: 'Practice',           short: 'Practise', icon: <IconTarget />,   group: 'study' },
+  { id: 'mock',        label: 'Mock Tests',         short: 'Mocks',    icon: <IconClock />,    group: 'review' },
+  { id: 'revision',    label: 'Revision',           short: 'Revise',   icon: <IconRefresh />,  group: 'review' },
+  { id: 'performance', label: 'Performance',        short: 'Stats',    icon: <IconChart />,    group: 'review' },
+  { id: 'library',     label: 'My Library',         short: 'Saved',    icon: <IconBookmark />, group: 'you' },
+  { id: 'profile',     label: 'Profile & Settings', short: 'Profile',  icon: <IconUser />,     group: 'you' },
 ]
 
+const GROUP_LABEL: Record<Destination['group'], string> = {
+  study: 'Study',
+  review: 'Assess',
+  you: 'Yours',
+}
+
 const MOBILE_TABS: Route[] = ['dashboard', 'learn', 'mentor', 'practice', 'profile']
+
+function initials(name: string): string {
+  return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0] ?? '').join('').toUpperCase() || '?'
+}
 
 export function App() {
   const [state, dispatch] = useReducer(reducer, undefined, loadState)
@@ -93,29 +115,30 @@ export function App() {
   const planLeft = plan ? plan.tasks.filter((t) => !t.done).length : 0
   const v = vitals(state)
   const persona = state.personaId ? PERSONA_BY_ID[state.personaId] : null
+  const profile = state.profile
 
   const props = { state, dispatch, nav } as ScreenProps
 
   return (
     <div className="app">
-      <aside className="index">
-        <div className="index-head">
-          <span className="wordmark">Mentor</span>
-          <div className="index-sub">{state.profile.name}</div>
+      <aside className="nav">
+        <div className="brand">
+          <div className="brand-mark" aria-hidden="true">M</div>
+          <div>
+            <div className="brand-name">Mentor</div>
+            <div className="brand-tag">Learn · Practise · Excel</div>
+          </div>
         </div>
 
-        <nav className="index-nav" aria-label="Sections">
+        <nav className="nav-list" aria-label="Sections">
           {(['study', 'review', 'you'] as const).map((group) => (
-            <div className="index-group" key={group}>
-              <div className="index-group-label">
-                {group === 'study' ? 'Studying' : group === 'review' ? 'Checking' : 'Yours'}
-              </div>
+            <div key={group}>
+              <div className="nav-label">{GROUP_LABEL[group]}</div>
               {DESTINATIONS.filter((d) => d.group === group).map((d) => {
                 const count = d.id === 'revision' ? due : d.id === 'plan' ? planLeft : 0
                 // The count badge is part of the button's text, so without an
-                // explicit label a screen reader announces "My Study Plan 3"
-                // and a test matching the label exactly fails. Both are the
-                // same bug: the name has to say what the number means.
+                // explicit label a screen reader announces "My Study Plan 3".
+                // The label has to say what the number means.
                 const label =
                   count > 0
                     ? `${d.label}, ${count} ${d.id === 'revision' ? 'due' : 'remaining'}`
@@ -123,14 +146,14 @@ export function App() {
                 return (
                   <button
                     key={d.id}
-                    className="index-item"
+                    className="nav-item"
                     aria-label={label}
                     aria-current={route === d.id ? 'page' : undefined}
                     onClick={() => nav.go(d.id)}
                   >
-                    <span className="index-item-glyph" aria-hidden="true">{d.glyph}</span>
+                    <span className="nav-ico">{d.icon}</span>
                     {d.label}
-                    {count > 0 && <span className="index-item-count" aria-hidden="true">{count}</span>}
+                    {count > 0 && <span className="nav-count" aria-hidden="true">{count}</span>}
                   </button>
                 )
               })}
@@ -138,50 +161,81 @@ export function App() {
           ))}
         </nav>
 
-        <div className="index-foot">
-          <div className="index-streak">
-            <span className="index-streak-n">{state.streak.current}</span>
-            <span className="index-streak-l">
-              day{state.streak.current === 1 ? '' : 's'} in a row
-            </span>
+        <div className="nav-foot">
+          <div className="mini-card">
+            <span className="mini-card-ico" aria-hidden="true">🔥</span>
+            <div>
+              <div className="mini-card-t">
+                {state.streak.current} day{state.streak.current === 1 ? '' : 's'} in a row
+              </div>
+              <div className="mini-card-s">
+                {state.streak.current === 0 ? 'Start one today' : 'Keep it going'}
+              </div>
+            </div>
           </div>
-          <div className="index-goal">
-            UPSC Civil Services {state.profile.examYear} · {state.profile.dailyHours} hours a day
+          <div className="mini-card">
+            <span className="mini-card-ico" aria-hidden="true">🎯</span>
+            <div>
+              <div className="mini-card-t">UPSC CSE {profile.examYear}</div>
+              <div className="mini-card-s">{profile.dailyHours} hours a day</div>
+            </div>
           </div>
-          <div className="index-foot-links">
-            <button onClick={() => nav.go('profile')}>Settings</button>
-            <button onClick={() => setInspector(true)}>Event stream</button>
-          </div>
+          <button className="nav-item" onClick={() => nav.go('profile')}>
+            <span className="nav-ico"><IconCog /></span>
+            Settings
+          </button>
+          <button className="nav-item" onClick={() => setInspector(true)}>
+            <span className="nav-ico"><IconHelp /></span>
+            Event stream
+          </button>
         </div>
       </aside>
 
-      <div className="canvas">
+      <div className={`main ${route === 'mentor' ? 'main-fixed' : ''}`.trim()}>
+        <header className="top">
+          <div className="search">
+            <IconSearch />
+            <input
+              placeholder="Search topics, questions or notes…"
+              aria-label="Search"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  const q = (e.target as HTMLInputElement).value.trim()
+                  if (q) nav.go('learn')
+                }
+              }}
+            />
+          </div>
+          <div className="top-right">
+            {!v.activated && (
+              <span className="tag tag-a">
+                {Math.min(v.attempted, 5)}/5 questions · {v.mainsSubmitted}/1 answer
+              </span>
+            )}
+            <button className="icon-btn" aria-label={`Notifications${due > 0 ? `, ${due} items due` : ''}`} onClick={() => nav.go('revision')}>
+              <IconBell />
+              {due > 0 && <span className="dot" />}
+            </button>
+            <button className="avatar" aria-label="Profile and settings" onClick={() => nav.go('profile')}>
+              {initials(profile.name)}
+            </button>
+          </div>
+        </header>
+
         {persona && (
-          <div className="persona-bar">
-            <span>
+          <div className="banner">
+            <span className="grow">
               Demo data loaded: <strong>{persona.name}</strong>, {persona.level.toLowerCase()},{' '}
               {persona.dailyHours} hours a day. Every figure below is computed from her seeded
-              attempts and activity, not asserted.
+              attempts, not asserted.
             </span>
-            <button onClick={() => dispatch({ type: 'clearPersona' })}>Start empty instead</button>
+            <button className="btn btn-sm" onClick={() => dispatch({ type: 'clearPersona' })}>
+              Start empty instead
+            </button>
           </div>
         )}
 
-        <header className="topbar">
-          <span className="topbar-exam">
-            {DESTINATIONS.find((d) => d.id === route)?.label}
-          </span>
-          <span style={{ marginLeft: 'auto' }} className="topbar-exam">
-            {new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
-          </span>
-          {!v.activated && (
-            <span className="tag tag-amber" style={{ marginLeft: 12 }}>
-              {Math.min(v.attempted, 5)} of 5 questions, {v.mainsSubmitted} of 1 answer
-            </span>
-          )}
-        </header>
-
-        <main className="sheet">
+        <main className={`page ${route === 'mentor' ? 'page-fill' : ''}`.trim()}>
           {route === 'dashboard' && <Dashboard {...props} />}
           {route === 'mentor' && <Mentor {...props} />}
           {route === 'plan' && <StudyPlan {...props} />}
@@ -200,8 +254,8 @@ export function App() {
           const d = DESTINATIONS.find((x) => x.id === id)!
           return (
             <button key={id} aria-current={route === id ? 'page' : undefined} onClick={() => nav.go(id)}>
-              <span className="tab-glyph" aria-hidden="true">{d.glyph}</span>
-              {d.label.replace('AI ', '').replace('Profile & Settings', 'Profile')}
+              {d.icon}
+              {d.short}
             </button>
           )
         })}

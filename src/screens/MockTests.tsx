@@ -18,15 +18,15 @@ export function MockTests({ state, nav }: ScreenProps) {
       </div>
 
       <Region title="Sectional tests">
-        <div className="row-list">
+        <div className="list">
           {bySubject.map(({ subject, n }) => (
-            <button key={subject.id} className="entry" onClick={() => nav.go('practice', TOPICS.find((t) => t.subject === subject.id)?.id)}>
-              <span className="entry-glyph" aria-hidden="true">⏱</span>
-              <span>
-                <span className="entry-title">{subject.name}</span>
-                <span className="entry-sub">{Math.min(n, 10)} questions, 72 seconds each</span>
+            <button key={subject.id} className="item" onClick={() => nav.go('practice', TOPICS.find((t) => t.subject === subject.id)?.id)}>
+              <span className="item-ico" aria-hidden="true">⏱</span>
+              <span className="grow">
+                <span className="item-t">{subject.name}</span>
+                <span className="item-s">{Math.min(n, 10)} questions, 72 seconds each</span>
               </span>
-              <span className="entry-meta">{Math.min(n, 10) * 72 / 60 | 0} min</span>
+              <span className="item-m">{Math.min(n, 10) * 72 / 60 | 0} min</span>
             </button>
           ))}
         </div>
@@ -41,14 +41,14 @@ export function MockTests({ state, nav }: ScreenProps) {
           coverage — a mock that does not reflect the real paper teaches the wrong pacing, which is
           worse than not offering one.
         </Annotation>
-        <p className="prose-sm dim" style={{ marginTop: 16, maxWidth: '62ch' }}>
+        <p className="muted" style={{ marginTop: 16, maxWidth: '62ch' }}>
           The sectional tests above are honest: they use the timing of the real paper on the
           questions that genuinely exist. Timed attempts are recorded separately from untimed
           practice, so your accuracy under time pressure is visible on the Performance screen
           rather than averaged away.
         </p>
         {attemptedMock.length > 0 && (
-          <p className="small dim" style={{ marginTop: 14 }}>
+          <p className="sm muted" style={{ marginTop: 14 }}>
             You have {attemptedMock.length} timed attempt{attemptedMock.length === 1 ? '' : 's'} on
             record, at {Math.round((attemptedMock.filter((a) => a.correct).length / attemptedMock.length) * 100)}%
             against {Math.round((state.attempts.filter((a) => a.mode === 'practice' && a.correct).length / Math.max(1, state.attempts.filter((a) => a.mode === 'practice').length)) * 100)}% untimed.

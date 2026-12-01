@@ -242,3 +242,42 @@ first was a pleasant surprise rather than a plan.
 first few events of a session are exactly the ones activation analysis depends
 on. Dropping them would be worse than loading the SDK eagerly.
 
+
+---
+
+## ADR-010 — Purple-indigo on lavender, not an answer booklet
+
+**Status:** accepted, supersedes the typographic direction this app shipped with
+
+**Context.** The first build dressed the product as an examiner's answer
+booklet: ruled margin, serif reading face, oxblood red for corrections. It was
+coherent, and it was wrong for the audience. UPSC aspirants are 22–30, they
+use the app on a phone between other obligations, and the products they compare
+it against — SuperKalam, Unacademy, PhysicsWallah — are all soft indigo, white
+cards and rounded geometry. A paper metaphor signals *archive*. This product's
+claim is the opposite one: that it is live, that it is watching your record,
+that it will tell you something tomorrow it could not tell you today.
+
+**Decision.** One accent (`--primary: #6c4bf4`) on a light lavender ground,
+white cards at 12–16 px radius with soft shadows, Plus Jakarta Sans throughout,
+pill controls, and a three-column mentor screen — conversation list, chat,
+progress rail.
+
+**What did not change.** Every refusal, every source list, every trace line,
+every honest empty state. The redesign moved pixels, not claims. The mentor
+still says it does not know; the rail still shows no "next focus" until a topic
+has three attempts behind it; subject bars still render neutral purple with
+"too few attempts to judge" rather than a confident green.
+
+**Cost we accepted.** The ruled-paper design made the product look unlike
+anything else in the category, which is worth something. This one looks like
+its category on purpose. The differentiation now has to come from behaviour —
+the refusals, the citations, the measured numbers — which is where it should
+have been carrying its weight anyway.
+
+**Two bugs this pass surfaced, worth recording because both are invisible
+until measured.** `min-height: 100vh` does not clamp a `flex: 1` child: a flex
+container with an indefinite height sizes its children by content, so the chat
+pane grew the document instead of scrolling itself. And `.card + .card
+{ margin-top }` fires inside grid containers too, which knocked the first of
+four stat cards 16 px out of line on every screen that used them.

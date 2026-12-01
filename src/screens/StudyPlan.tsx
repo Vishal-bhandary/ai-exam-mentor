@@ -3,7 +3,9 @@ import { generatePlan } from '../lib/session'
 import { isoDate } from '../lib/srs'
 import { Annotation, Region } from '../components/ui'
 
-const GLYPH: Record<string, string> = { revision: '↻', concept: '§', practice: '?', mains: '¶', mock: '⏱' }
+const GLYPH: Record<string, string> = {
+  revision: '🔁', concept: '📘', practice: '🎯', mains: '📝', mock: '⏱️',
+}
 
 function addDays(n: number): string {
   const d = new Date(); d.setDate(d.getDate() + n); return isoDate(d)
@@ -33,7 +35,7 @@ export function StudyPlan({ state, dispatch, nav }: ScreenProps) {
             grows is how preparation gets abandoned. Moving a task carries it forward and labels it;
             shrinking drops everything after the first item so tomorrow starts clean.
           </Annotation>
-          <div className="inline" style={{ marginTop: 16, gap: 8, flexWrap: 'wrap' }}>
+          <div className="row" style={{ marginTop: 16, gap: 8, flexWrap: 'wrap' }}>
             <button className="btn" onClick={() => remaining.forEach((t) => dispatch({ type: 'rescheduleTask', taskId: t.id, toDate: addDays(1) }))}>
               Move the rest to tomorrow
             </button>
@@ -57,20 +59,20 @@ export function StudyPlan({ state, dispatch, nav }: ScreenProps) {
             note={`${plan.tasks.length} task${plan.tasks.length === 1 ? '' : 's'}, about ${mins} minutes`}
             aside={i === 0 ? <span className="num faint" style={{ fontSize: 13 }}>{done}/{plan.tasks.length}</span> : undefined}
           >
-            <div className="row-list">
+            <div className="list">
               {plan.tasks.map((t) => (
-                <div key={t.id} className="entry" style={{ cursor: 'default' }} data-done={t.done}>
-                  <span className="entry-glyph" aria-hidden="true">{t.done ? '✓' : GLYPH[t.kind] ?? '·'}</span>
-                  <span>
-                    <span className="entry-title">{t.title}</span>
-                    <span className="entry-sub">
+                <div key={t.id} className="item" style={{ cursor: 'default' }} data-done={t.done}>
+                  <span className="item-ico" aria-hidden="true">{t.done ? '✓' : GLYPH[t.kind] ?? '·'}</span>
+                  <span className="grow">
+                    <span className="item-t">{t.title}</span>
+                    <span className="item-s">
                       {t.movedFrom ? `Moved from ${t.movedFrom}. ` : ''}{t.subtitle}
                     </span>
                   </span>
-                  <span className="inline" style={{ gap: 10 }}>
+                  <span className="row" style={{ gap: 10 }}>
                     {i === 0 && !t.done && (
                       <>
-                        <button className="btn btn-quiet btn-sm" onClick={() => dispatch({ type: 'rescheduleTask', taskId: t.id, toDate: addDays(1) })}>
+                        <button className="btn btn-ghost btn-sm" onClick={() => dispatch({ type: 'rescheduleTask', taskId: t.id, toDate: addDays(1) })}>
                           Move
                         </button>
                         <button
@@ -87,7 +89,7 @@ export function StudyPlan({ state, dispatch, nav }: ScreenProps) {
                         </button>
                       </>
                     )}
-                    <span className="entry-meta">{t.estMinutes} min</span>
+                    <span className="item-m">{t.estMinutes} min</span>
                   </span>
                 </div>
               ))}
@@ -97,7 +99,7 @@ export function StudyPlan({ state, dispatch, nav }: ScreenProps) {
       })}
 
       <Region title="What this plan is not">
-        <p className="prose-sm dim" style={{ marginTop: 12, maxWidth: '62ch' }}>
+        <p className="muted" style={{ marginTop: 12, maxWidth: '62ch' }}>
           It is not a syllabus completion schedule. It does not know how long the whole syllabus
           will take you, and a product that promises that on day one is guessing. It decides what
           to put in front of you tomorrow, which is the only question it has the evidence to answer.

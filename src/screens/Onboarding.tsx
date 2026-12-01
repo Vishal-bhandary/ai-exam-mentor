@@ -145,49 +145,50 @@ export function Onboarding({ onDone }: { onDone: (a: Action) => void }) {
 
   return (
     <div className="app" style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
-      <div className="canvas">
-        <header className="topbar">
+      <div className="main">
+        <header className="top">
+          <div className="brand-mark" aria-hidden="true">M</div>
           <span className="wordmark">Mentor</span>
-          <span className="topbar-exam">Setting up</span>
+          <span className="top-label">Setting up</span>
         </header>
 
-        <main className="sheet">
-          <div className="region" style={{ paddingTop: 34 }}>
+        <main className="page">
+          <div className="onboard-wrap">
             <div className="progress-ticks" aria-hidden="true">
               {STEPS.map((s, i) => <span key={s} data-on={i <= index} />)}
             </div>
 
             {step === 'welcome' && (
-              <div className="written">
+              <div className="card onboard-step in">
                 <h1>Your preparation deserves a mentor that remembers.</h1>
-                <p className="prose dim" style={{ marginTop: 14 }}>
+                <p className="prose muted" style={{ marginTop: 14 }}>
                   Seven questions. Three of them are one tap. At the end you will attempt ten
                   questions so that the first thing this product tells you about your preparation
                   is something it measured, not something it guessed.
                 </p>
                 <label className="field" style={{ marginTop: 26, maxWidth: 420 }}>
-                  <span className="field-label">What should I call you?</span>
+                  <span className="field-l">What should I call you?</span>
                   <input
                     className="input" value={name} autoFocus autoComplete="given-name"
                     onChange={(e) => setName(e.target.value)} placeholder="Your first name"
                   />
                 </label>
-                <button className="btn btn-ink btn-lg" onClick={() => advance('exam')}>Get started</button>
+                <button className="btn btn-primary btn-lg" onClick={() => advance('exam')}>Get started</button>
 
                 <hr className="rule" />
                 <h3>Or look around with someone else&rsquo;s data</h3>
-                <p className="small dim" style={{ marginTop: 8, maxWidth: '62ch' }}>
+                <p className="sm muted" style={{ marginTop: 8, maxWidth: '62ch' }}>
                   Three worked examples from the product spec. Loading one seeds their attempts and
                   study history, and everything the product then shows is computed from those
                   records. The interface says whose data you are looking at for as long as it is
                   loaded.
                 </p>
-                <div className="stack-s" style={{ marginTop: 14 }}>
+                <div className="stack" style={{ marginTop: 14 }}>
                   {PERSONAS.filter((p) => p.featured).map((p) => (
-                    <button key={p.id} className="pick" onClick={() => onDone({ type: 'loadPersona', personaId: p.id })}>
-                      <span>
-                        <span className="pick-title">{p.name}</span>
-                        <span className="pick-sub">{p.challenge}</span>
+                    <button key={p.id} className="item" onClick={() => onDone({ type: 'loadPersona', personaId: p.id })}>
+                      <span className="grow">
+                        <span className="item-t">{p.name}</span>
+                        <span className="item-s">{p.challenge}</span>
                       </span>
                       <span className="tag">{p.level}</span>
                     </button>
@@ -197,39 +198,39 @@ export function Onboarding({ onDone }: { onDone: (a: Action) => void }) {
             )}
 
             {step === 'exam' && (
-              <div className="written">
+              <div className="card onboard-step in">
                 <h1>Which examination?</h1>
-                <div className="stack-s" style={{ marginTop: 22 }}>
+                <div className="stack" style={{ marginTop: 22 }}>
                   {EXAMS.map((e) => (
                     <button
-                      key={e.id} className="pick" aria-pressed={examId === e.id}
+                      key={e.id} className="item" aria-pressed={examId === e.id}
                       disabled={!e.available} onClick={() => setExamId(e.id)}
                     >
-                      <span>
-                        <span className="pick-title">{e.name}</span>
-                        <span className="pick-sub">{e.note}</span>
+                      <span className="grow">
+                        <span className="item-t">{e.name}</span>
+                        <span className="item-s">{e.note}</span>
                       </span>
                       {!e.available && <span className="tag">Not in this build</span>}
                     </button>
                   ))}
                 </div>
-                <p className="xsmall faint" style={{ marginTop: 14, maxWidth: '58ch' }}>
+                <p className="xs faint" style={{ marginTop: 14, maxWidth: '58ch' }}>
                   Only the Civil Services content exists here. The others are listed because the
                   architecture is exam-agnostic, and greying them out is more honest than offering
                   a choice that leads nowhere.
                 </p>
-                <div className="inline" style={{ marginTop: 22 }}>
-                  <button className="btn btn-quiet" onClick={() => setStep('welcome')}>Back</button>
-                  <button className="btn btn-ink btn-lg grow" onClick={() => advance('attempt')}>Continue</button>
+                <div className="row" style={{ marginTop: 22 }}>
+                  <button className="btn btn-ghost" onClick={() => setStep('welcome')}>Back</button>
+                  <button className="btn btn-primary btn-lg grow" onClick={() => advance('attempt')}>Continue</button>
                 </div>
               </div>
             )}
 
             {step === 'attempt' && (
-              <div className="written">
+              <div className="card onboard-step in">
                 <h1>Which attempt, and when?</h1>
                 <label className="field" style={{ marginTop: 22, maxWidth: 340 }}>
-                  <span className="field-label">Target year</span>
+                  <span className="field-l">Target year</span>
                   <select className="select" value={examYear} onChange={(e) => setExamYear(Number(e.target.value))}>
                     {[0, 1, 2, 3].map((o) => {
                       const y = new Date().getFullYear() + o
@@ -238,59 +239,59 @@ export function Onboarding({ onDone }: { onDone: (a: Action) => void }) {
                   </select>
                 </label>
                 <div className="field">
-                  <span className="field-label">Is this your first attempt?</span>
-                  <div className="choices">
+                  <span className="field-l">Is this your first attempt?</span>
+                  <div className="chips">
                     {([['first', 'First attempt'], ['repeat', 'I have attempted before']] as const).map(([v, l]) => (
-                      <button key={v} className="choice" aria-pressed={attempt === v} onClick={() => setAttempt(v)}>{l}</button>
+                      <button key={v} className="chip" aria-pressed={attempt === v} onClick={() => setAttempt(v)}>{l}</button>
                     ))}
                   </div>
                 </div>
                 <div className="field">
-                  <span className="field-label">Where would you place yourself today?</span>
-                  <div className="choices">
+                  <span className="field-l">Where would you place yourself today?</span>
+                  <div className="chips">
                     {(['Beginner', 'Intermediate', 'Advanced'] as const).map((l) => (
-                      <button key={l} className="choice" aria-pressed={level === l} onClick={() => setLevel(l)}>{l}</button>
+                      <button key={l} className="chip" aria-pressed={level === l} onClick={() => setLevel(l)}>{l}</button>
                     ))}
                   </div>
-                  <p className="field-hint" style={{ marginTop: 8 }}>
+                  <p className="field-h" style={{ marginTop: 8 }}>
                     The diagnostic will check this. If it disagrees with you, it wins.
                   </p>
                 </div>
-                <div className="inline" style={{ marginTop: 18 }}>
-                  <button className="btn btn-quiet" onClick={() => setStep('exam')}>Back</button>
-                  <button className="btn btn-ink btn-lg grow" onClick={() => advance('assessment')}>Continue</button>
+                <div className="row" style={{ marginTop: 18 }}>
+                  <button className="btn btn-ghost" onClick={() => setStep('exam')}>Back</button>
+                  <button className="btn btn-primary btn-lg grow" onClick={() => advance('assessment')}>Continue</button>
                 </div>
               </div>
             )}
 
             {step === 'assessment' && (
-              <div className="written">
+              <div className="card onboard-step in">
                 <h1>Where are you now?</h1>
                 <div className="field" style={{ marginTop: 22 }}>
-                  <span className="field-label">How much of the syllabus have you covered?</span>
-                  <div className="choices">
+                  <span className="field-l">How much of the syllabus have you covered?</span>
+                  <div className="chips">
                     {([['none', 'Barely started'], ['partial', 'Some of it'], ['most', 'Most of it']] as const).map(([v, l]) => (
-                      <button key={v} className="choice" aria-pressed={syllabusDone === v} onClick={() => setSyllabusDone(v)}>{l}</button>
+                      <button key={v} className="chip" aria-pressed={syllabusDone === v} onClick={() => setSyllabusDone(v)}>{l}</button>
                     ))}
                   </div>
                 </div>
                 <div className="field">
-                  <span className="field-label">Hours a day, on a bad day rather than a good one</span>
-                  <div className="choices">
+                  <span className="field-l">Hours a day, on a bad day rather than a good one</span>
+                  <div className="chips">
                     {[3, 4, 5, 6, 7, 8].map((h) => (
-                      <button key={h} className="choice" aria-pressed={dailyHours === h} onClick={() => setDailyHours(h)}>{h} hours</button>
+                      <button key={h} className="chip" aria-pressed={dailyHours === h} onClick={() => setDailyHours(h)}>{h} hours</button>
                     ))}
                   </div>
-                  <p className="field-hint" style={{ marginTop: 8 }}>
+                  <p className="field-h" style={{ marginTop: 8 }}>
                     Your daily plan is sized to this. A plan you cannot finish is the fastest way to
                     stop opening the app, so the number that helps is the honest one.
                   </p>
                 </div>
                 <div className="field">
-                  <span className="field-label">Which subjects are you comfortable with?</span>
-                  <div className="choices">
+                  <span className="field-l">Which subjects are you comfortable with?</span>
+                  <div className="chips">
                     {SUBJECTS.map((s) => (
-                      <button key={s.id} className="choice" aria-pressed={strong.includes(s.id)}
+                      <button key={s.id} className="chip" aria-pressed={strong.includes(s.id)}
                         onClick={() => { setStrong(toggle(strong, s.id)); setWeak(weak.filter((w) => w !== s.id)) }}>
                         {s.short}
                       </button>
@@ -298,60 +299,60 @@ export function Onboarding({ onDone }: { onDone: (a: Action) => void }) {
                   </div>
                 </div>
                 <div className="field">
-                  <span className="field-label">And which do you find difficult?</span>
-                  <div className="choices">
+                  <span className="field-l">And which do you find difficult?</span>
+                  <div className="chips">
                     {SUBJECTS.filter((s) => !strong.includes(s.id)).map((s) => (
-                      <button key={s.id} className="choice" aria-pressed={weak.includes(s.id)} onClick={() => setWeak(toggle(weak, s.id))}>
+                      <button key={s.id} className="chip" aria-pressed={weak.includes(s.id)} onClick={() => setWeak(toggle(weak, s.id))}>
                         {s.short}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div className="field">
-                  <span className="field-label">Have you attempted mock tests before?</span>
-                  <div className="choices">
+                  <span className="field-l">Have you attempted mock tests before?</span>
+                  <div className="chips">
                     {([[true, 'Yes'], [false, 'Not yet']] as const).map(([v, l]) => (
-                      <button key={String(v)} className="choice" aria-pressed={attemptedMocks === v} onClick={() => setAttemptedMocks(v)}>{l}</button>
+                      <button key={String(v)} className="chip" aria-pressed={attemptedMocks === v} onClick={() => setAttemptedMocks(v)}>{l}</button>
                     ))}
                   </div>
                 </div>
                 <div className="field">
-                  <span className="field-label">What is actually getting in the way?</span>
-                  <div className="choices">
+                  <span className="field-l">What is actually getting in the way?</span>
+                  <div className="chips">
                     {CHALLENGES.map((c) => (
-                      <button key={c} className="choice" aria-pressed={challenge === c} onClick={() => setChallenge(c)}>{c}</button>
+                      <button key={c} className="chip" aria-pressed={challenge === c} onClick={() => setChallenge(c)}>{c}</button>
                     ))}
                   </div>
                 </div>
-                <div className="inline" style={{ marginTop: 18 }}>
-                  <button className="btn btn-quiet" onClick={() => setStep('attempt')}>Back</button>
-                  <button className="btn btn-ink btn-lg grow" onClick={() => advance('preferences')}>Continue</button>
+                <div className="row" style={{ marginTop: 18 }}>
+                  <button className="btn btn-ghost" onClick={() => setStep('attempt')}>Back</button>
+                  <button className="btn btn-primary btn-lg grow" onClick={() => advance('preferences')}>Continue</button>
                 </div>
               </div>
             )}
 
             {step === 'preferences' && (
-              <div className="written">
+              <div className="card onboard-step in">
                 <h1>How do you like to be taught?</h1>
-                <p className="dim" style={{ marginTop: 8 }}>Pick any that apply. You can change these later.</p>
-                <div className="stack-s" style={{ marginTop: 20 }}>
+                <p className="muted" style={{ marginTop: 8 }}>Pick any that apply. You can change these later.</p>
+                <div className="stack" style={{ marginTop: 20 }}>
                   {PREFERENCES.map((p) => (
-                    <button key={p.id} className="pick" aria-pressed={preferences.includes(p.id)}
+                    <button key={p.id} className="item" aria-pressed={preferences.includes(p.id)}
                       onClick={() => setPreferences(toggle(preferences, p.id))}>
-                      <span>
-                        <span className="pick-title">{p.label}</span>
-                        <span className="pick-sub">{p.note}</span>
+                      <span className="grow">
+                        <span className="item-t">{p.label}</span>
+                        <span className="item-s">{p.note}</span>
                       </span>
-                      <span style={{ color: preferences.includes(p.id) ? 'var(--red-pen)' : 'var(--rule-strong)' }}>
+                      <span style={{ color: preferences.includes(p.id) ? 'var(--rose)' : 'var(--line-2)' }}>
                         {preferences.includes(p.id) ? '✓' : ''}
                       </span>
                     </button>
                   ))}
                 </div>
-                <div className="inline" style={{ marginTop: 22 }}>
-                  <button className="btn btn-quiet" onClick={() => setStep('assessment')}>Back</button>
+                <div className="row" style={{ marginTop: 22 }}>
+                  <button className="btn btn-ghost" onClick={() => setStep('assessment')}>Back</button>
                   <button
-                    className="btn btn-ink btn-lg grow"
+                    className="btn btn-primary btn-lg grow"
                     onClick={() => { track({ name: 'diagnostic_started', props: { question_count: qs.length } }); dxStart.current = Date.now(); advance('diagnostic') }}
                   >
                     Start the diagnostic
@@ -379,31 +380,31 @@ export function Onboarding({ onDone }: { onDone: (a: Action) => void }) {
             )}
 
             {step === 'profile' && (
-              <div className="written">
+              <div className="card onboard-step in">
                 <h1>Here is what I have.</h1>
-                <p className="dim" style={{ marginTop: 8, maxWidth: '58ch' }}>
+                <p className="muted" style={{ marginTop: 8, maxWidth: '58ch' }}>
                   {dxAnswers.length > 0
                     ? `Measured from ${dxAnswers.length} questions you just attempted, not from what you told me.`
                     : 'You skipped the diagnostic, so this is based on what you told me. It will re-rank as soon as you attempt questions.'}
                 </p>
 
-                <div className="vitals" style={{ marginTop: 24 }}>
-                  <div className="vital">
-                    <div className="vital-n">{diagnosticLevel}</div>
-                    <div className="vital-label">Starting level</div>
-                    {dxAnswers.length > 0 && <div className="vital-note">{correct} of {dxAnswers.length} correct</div>}
+                <div className="grid-4" style={{ marginTop: 24 }}>
+                  <div className="stat-row">
+                    <div className="stat-n">{diagnosticLevel}</div>
+                    <div className="stat-l">Starting level</div>
+                    {dxAnswers.length > 0 && <div className="stat-note">{correct} of {dxAnswers.length} correct</div>}
                   </div>
-                  <div className="vital">
-                    <div className="vital-n">{dailyHours}h</div>
-                    <div className="vital-label">Daily commitment</div>
+                  <div className="stat-row">
+                    <div className="stat-n">{dailyHours}h</div>
+                    <div className="stat-l">Daily commitment</div>
                   </div>
-                  <div className="vital">
-                    <div className="vital-n">{examYear}</div>
-                    <div className="vital-label">Target attempt</div>
+                  <div className="stat-row">
+                    <div className="stat-n">{examYear}</div>
+                    <div className="stat-l">Target attempt</div>
                   </div>
-                  <div className="vital">
-                    <div className="vital-n">{weak.length || '—'}</div>
-                    <div className="vital-label">Flagged as difficult</div>
+                  <div className="stat-row">
+                    <div className="stat-n">{weak.length || '—'}</div>
+                    <div className="stat-l">Flagged as difficult</div>
                   </div>
                 </div>
 
@@ -421,7 +422,7 @@ export function Onboarding({ onDone }: { onDone: (a: Action) => void }) {
                   {weak.map((s) => <Tag key={s} tone="red">{SUBJECTS.find((x) => x.id === s)?.short} — difficult</Tag>)}
                 </div>
 
-                <button className="btn btn-ink btn-lg" style={{ marginTop: 26 }} onClick={finish}>
+                <button className="btn btn-primary btn-lg" style={{ marginTop: 26 }} onClick={finish}>
                   Start my preparation
                 </button>
               </div>
@@ -448,30 +449,30 @@ function DiagnosticStep({
   const topic = TOPIC_BY_ID[q.topicId]
 
   return (
-    <div className="written">
-      <div className="between" style={{ marginBottom: 6 }}>
+    <div className="card onboard-step in">
+      <div className="row-b" style={{ marginBottom: 6 }}>
         <h1 style={{ fontSize: '1.3rem' }}>Where are you starting from?</h1>
-        <span className="small faint num">{index + 1} of {questions.length}</span>
+        <span className="sm faint num">{index + 1} of {questions.length}</span>
       </div>
-      <p className="small dim" style={{ marginBottom: 18 }}>
+      <p className="sm muted" style={{ marginBottom: 18 }}>
         Not a ranking. It puts real attempts on the record so the first thing I tell you is measured.
         {topic ? ` This one is ${topic.name}.` : ''}
       </p>
 
       <p className="stem">{q.stem}</p>
-      <div className="options">
+      <div className="opts">
         {q.options.map((opt, i) => (
           <button
-            key={i} className="option" disabled={chosen !== null}
+            key={i} className="opt" disabled={chosen !== null}
             data-state={chosen === null ? undefined : i === q.answer ? 'correct' : i === chosen ? 'wrong' : 'muted'}
             onClick={() => { setChosen(i); window.setTimeout(() => onAnswer(q.id, i === q.answer), 650) }}
           >
-            <span className="option-letter">{['A', 'B', 'C', 'D'][i]}</span>
-            <span className="option-text">{opt}</span>
+            <span className="opt-k">{['A', 'B', 'C', 'D'][i]}</span>
+            <span className="opt-txt">{opt}</span>
           </button>
         ))}
       </div>
-      <button className="btn btn-quiet btn-sm" style={{ marginTop: 18 }} onClick={onSkip}>
+      <button className="btn btn-ghost btn-sm" style={{ marginTop: 18 }} onClick={onSkip}>
         Skip the diagnostic
       </button>
     </div>
