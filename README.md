@@ -15,8 +15,8 @@ One of three connected repositories:
 | Repo | What it is |
 |---|---|
 | **ai-exam-mentor** *(this one)* | The product. |
-| [mentor-analytics](https://github.com/Vishal-bhandary/mentor-analytics) | PostHog instrumentation and the SQL teardown of this product's funnel — the drop-off it found, the fix built, and the experiment readout that did not support shipping it. |
-| [llm-answer-eval](https://github.com/Vishal-bhandary/llm-answer-eval) | How far an LLM can be trusted to mark a Mains answer, measured. |
+| [mentor-analytics](https://github.com/Vishal-bhandary/mentor-analytics) · [**dashboard →**](https://vishal-bhandary.github.io/mentor-analytics/) | PostHog instrumentation and the SQL teardown of this product's funnel — the drop-off it found, the fix built, and the experiment readout that did not support shipping it. |
+| [llm-answer-eval](https://github.com/Vishal-bhandary/llm-answer-eval) · [**results →**](https://vishal-bhandary.github.io/llm-answer-eval/) | How far an LLM can be trusted to mark a Mains answer, measured. It is why this product ships a deterministic scorer rather than a model. |
 
 ---
 
